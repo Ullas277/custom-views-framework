@@ -357,21 +357,20 @@ type ViewsTab = 'my' | 'all';
                   }
                 </div>
 
-                @if (canPin(view) && renamingId() !== view.id) {
+                @if (canPin(view) && view.isPinned && renamingId() !== view.id) {
                   <button
                     type="button"
-                    class="pin-button grid h-8 w-8 place-items-center rounded-prism"
-                    [class.is-pinned]="view.isPinned"
+                    class="pin-button is-pinned grid h-8 w-8 place-items-center rounded-prism"
                     [class.is-popping]="poppingPinId() === view.id"
-                    [attr.aria-label]="view.isPinned ? 'Unpin view' : 'Pin view'"
-                    [title]="view.isPinned ? 'Unpin view' : 'Pin view'"
+                    aria-label="Unpin view"
+                    title="Unpin view"
                     (click)="togglePin(view.id); $event.stopPropagation()"
                     (animationend)="onPinPopEnd(view.id)"
                   >
                     <svg
                       class="h-4 w-4"
                       viewBox="0 0 24 24"
-                      [attr.fill]="view.isPinned ? 'currentColor' : 'none'"
+                      fill="currentColor"
                       stroke="currentColor"
                       stroke-width="1.6"
                       stroke-linecap="round"
@@ -406,6 +405,15 @@ type ViewsTab = 'my' | 'all';
                         >
                           Open view
                         </button>
+                        @if (canPin(view) && !view.isPinned) {
+                          <button
+                            type="button"
+                            class="block w-full px-3 py-2 text-left text-prism-14 hover:bg-prism-surface-hover"
+                            (click)="togglePin(view.id)"
+                          >
+                            Pin view
+                          </button>
+                        }
                         @if (isOwned(view)) {
                           <button
                             type="button"
@@ -597,6 +605,7 @@ export class ManageViewsDrawerComponent {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const firstPositions = reduceMotion ? null : this.getCardPositions();
 
+    this.menuViewId.set(null);
     this.poppingPinId.set(viewId);
     this.pinToggled.emit(viewId);
 

@@ -104,88 +104,7 @@
   </nav>
 
   <main class="flex min-h-0 flex-1 flex-col px-2.5 pb-2.5">
-    <!-- Custom Views entry points -->
-    <section
-      class="mt-2 flex flex-wrap items-center gap-2 rounded-t-prism border border-b-0 border-prism-border bg-prism-surface px-2.5 py-2"
-      aria-label="Custom views"
-    >
-      <app-view-switcher
-        [views]="views()"
-        [activeView]="activeView()"
-        [defaultViewId]="defaultViewId()"
-        [isDefault]="isActiveDefault()"
-        (viewSelected)="onViewSelected($event)"
-        (manage)="manageOpen.set(true)"
-      />
-
-      @if (activeViewReadOnly()) {
-        <p
-          class="rounded-prism bg-slate-100 px-2.5 py-1.5 text-prism-13 text-prism-text-secondary"
-          role="status"
-        >
-          Read-only shared view · owned by {{ activeView().createdBy }}
-        </p>
-      }
-
-      @if (isModified() && canEditActiveView()) {
-        @if (ownsActiveView()) {
-          <button
-            type="button"
-            class="rounded-prism bg-prism-primary px-2.5 py-1.5 text-prism-14 font-semibold text-prism-text-inverse hover:bg-prism-primary-hover"
-            (click)="saveChanges()"
-          >
-            Save changes
-          </button>
-          <button
-            type="button"
-            class="rounded-prism border border-prism-border px-2.5 py-1.5 text-prism-14 hover:bg-prism-surface-hover disabled:opacity-50"
-            [disabled]="!canSaveMore()"
-            (click)="openSaveDialog()"
-          >
-            Save as new view
-          </button>
-        } @else {
-          <button
-            type="button"
-            class="rounded-prism bg-prism-primary px-2.5 py-1.5 text-prism-14 font-semibold text-prism-text-inverse hover:bg-prism-primary-hover disabled:opacity-50"
-            [disabled]="!canSaveMore()"
-            (click)="openSaveDialog()"
-          >
-            {{ isForeignActiveView() ? 'Save this view' : 'Save as new view' }}
-          </button>
-        }
-        <button
-          type="button"
-          class="rounded-prism px-2.5 py-1.5 text-prism-14 text-prism-text-secondary hover:bg-prism-surface-hover"
-          (click)="discardChanges()"
-        >
-          Discard
-        </button>
-      } @else if (isForeignActiveView()) {
-        <button
-          type="button"
-          class="rounded-prism bg-prism-primary px-2.5 py-1.5 text-prism-14 font-semibold text-prism-text-inverse hover:bg-prism-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
-          [disabled]="!canSaveMore()"
-          (click)="openSaveDialog()"
-        >
-          Save this view
-        </button>
-      } @else if (!activeViewReadOnly() && personalViews().length === 0) {
-        <p class="text-prism-13 text-prism-text-secondary">
-          Tip: adjust filters below, then save them as a personal view.
-        </p>
-      }
-
-      <button
-        type="button"
-        class="ml-auto rounded-prism border border-prism-border px-2.5 py-1.5 text-prism-14 hover:bg-prism-surface-hover"
-        (click)="manageOpen.set(true)"
-      >
-        Manage views
-      </button>
-    </section>
-
-    <section class="flex h-[42px] shrink-0 items-center border border-prism-border bg-prism-surface">
+    <section class="mt-2 flex h-[42px] shrink-0 items-center rounded-t-prism border border-prism-border bg-prism-surface">
       <label class="flex h-full w-[36%] max-w-[380px] items-center border-r border-prism-border px-3" [class.opacity-60]="activeViewReadOnly()">
         <svg class="h-4 w-4 shrink-0 stroke-fuse-navy-500" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
           <circle cx="11" cy="11" r="6.8"></circle>
@@ -312,6 +231,51 @@
       <span class="text-prism-13 font-medium italic text-prism-text-secondary">
         ({{ filteredLocations().length }} results found)
       </span>
+
+      @if (activeViewReadOnly()) {
+        <p
+          class="rounded-prism bg-slate-100 px-2.5 py-1 text-prism-13 text-prism-text-secondary"
+          role="status"
+        >
+          Read-only · {{ activeView().createdBy }}
+        </p>
+      }
+
+      @if (isModified() && canEditActiveView()) {
+        @if (ownsActiveView()) {
+          <button
+            type="button"
+            class="rounded-prism bg-prism-primary px-2.5 py-1 text-prism-13 font-semibold text-prism-text-inverse hover:bg-prism-primary-hover"
+            (click)="saveChanges()"
+          >
+            Save changes
+          </button>
+          <button
+            type="button"
+            class="rounded-prism border border-prism-border px-2.5 py-1 text-prism-13 hover:bg-prism-surface-hover disabled:opacity-50"
+            [disabled]="!canSaveMore()"
+            (click)="openSaveDialog()"
+          >
+            Save as new view
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="rounded-prism bg-prism-primary px-2.5 py-1 text-prism-13 font-semibold text-prism-text-inverse hover:bg-prism-primary-hover disabled:opacity-50"
+            [disabled]="!canSaveMore()"
+            (click)="openSaveDialog()"
+          >
+            Save this view
+          </button>
+        }
+        <button
+          type="button"
+          class="rounded-prism px-2.5 py-1 text-prism-13 text-prism-text-secondary hover:bg-prism-surface-hover"
+          (click)="discardChanges()"
+        >
+          Discard
+        </button>
+      }
     </div>
 
     <section class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-b-prism border border-prism-border bg-prism-surface">
