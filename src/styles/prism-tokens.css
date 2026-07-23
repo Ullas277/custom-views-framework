@@ -1,0 +1,211 @@
+/**
+ * Prism Fusion design tokens.
+ * Sourced from the Student Dashboard Prism token definitions.
+ */
+:root {
+  /* Fuse navy palette */
+  --fuse-navy-50: #f5f7fa;
+  --fuse-navy-100: #c5c6cb;
+  --fuse-navy-200: #9ea1a9;
+  --fuse-navy-300: #7d818c;
+  --fuse-navy-400: #5c616f;
+  --fuse-navy-500: #3c4252;
+  --fuse-navy-600: #353a48;
+  --fuse-navy-700: #2d323e;
+  --fuse-navy-800: #262933;
+  --fuse-navy-900: #1e2129;
+  --fuse-navy-A100: #c5c6cb;
+  --fuse-navy-A200: #9ea1a9;
+  --fuse-navy-A400: #5c616f;
+  --fuse-navy-A700: #2d323e;
+  --fuse-white-500: #fff;
+  --fuse-black-500: #000;
+
+  /* Brand palettes */
+  --prism-blue-primary-light: #3f51b5;
+  --prism-blue-primary-light-hover: #35459a;
+  --prism-blue-primary-dark: #7c75ff;
+  --prism-blue-primary-dark-hover: #a39eff;
+  --prism-blue-primary-dark-fill: #4558c4;
+  --prism-blue-primary-dark-fill-hover: #3a4bb0;
+  --prism-purple-primary-light: #9333ea;
+  --prism-purple-primary-light-hover: #7e22ce;
+  --prism-purple-primary-dark: #b47aff;
+  --prism-purple-primary-dark-hover: #c084fc;
+  --prism-brand-pink: #e31c79;
+  --prism-brand-purple: var(--prism-purple-primary-light);
+  --prism-brand-violet: #6d28d9;
+  --prism-brand-violet-light: #d1b5fd;
+  --prism-brand-cyan: #6ce8fc;
+  --prism-brand-slate: #3c4d68;
+  --prism-red-primary: #f44336;
+
+  /* Primary semantic colors */
+  --prism-primary: var(--prism-blue-primary-light);
+  --prism-primary-hover: var(--prism-blue-primary-light-hover);
+  --prism-primary-hover-foreground: #fff;
+  --prism-primary-muted: color-mix(in srgb, var(--prism-primary) 8%, transparent);
+  --prism-primary-subtle: color-mix(in srgb, var(--prism-primary) 7%, transparent);
+  --prism-primary-ring: color-mix(in srgb, var(--prism-primary) 40%, transparent);
+  --prism-primary-faint: color-mix(in srgb, var(--prism-primary) 6%, transparent);
+  --prism-primary-hover-faint: color-mix(in srgb, var(--prism-primary) 4%, transparent);
+  --prism-primary-wash: color-mix(in srgb, var(--prism-primary) 5%, transparent);
+  --prism-primary-selected-bg: color-mix(in srgb, var(--prism-primary) 8%, transparent);
+  --prism-primary-border-light: #c5cae8;
+  --prism-primary-border-hover: #9aa7df;
+  --prism-primary-border-subtle: color-mix(in srgb, var(--prism-primary) 18%, transparent);
+  --prism-primary-border-accent: color-mix(in srgb, var(--prism-primary) 22%, transparent);
+  --prism-primary-ring-subtle: color-mix(in srgb, var(--prism-primary) 12%, transparent);
+  --prism-primary-dark: var(--prism-primary);
+  --prism-primary-darker: var(--prism-primary);
+  --prism-primary-timeline-idle-border: #b8bed9;
+  --prism-primary-timeline-idle-bg: #e8ebf5;
+  --prism-primary-timeline-idle-text: #1a237e;
+  --prism-primary-timeline-idle-hover: #9aa3c4;
+
+  /* Surfaces, text and borders */
+  --prism-page-bg: var(--fuse-navy-50);
+  --prism-surface: var(--fuse-white-500);
+  --prism-surface-muted: #fafafa;
+  --prism-surface-hover: #f0f1f5;
+  --prism-text-primary: rgba(0, 0, 0, 0.87);
+  --prism-text-secondary: #757575;
+  --prism-text-disabled: #94a3b8;
+  --prism-text-inverse: #fff;
+  --prism-text-link: #42579c;
+  --prism-text-hover-neutral: #424242;
+  --prism-border: rgba(0, 0, 0, 0.12);
+  --prism-border-muted: #cbd5e1;
+  --prism-border-light: #e7e7e7;
+
+  /* Success */
+  --prism-status-success-fg: #14532d;
+  --prism-status-success-solid: #166534;
+  --prism-status-success-bg: #e8f8e0;
+  --prism-status-success-bg-strong: #dcfce7;
+  --prism-status-success-border: #a3d18a;
+  --prism-status-success-border-hover: #86c565;
+  --prism-status-success-ring: #15803d;
+  --prism-status-success-shadow: rgba(22, 101, 52, 0.22);
+  --prism-status-success-icon: #2e7d32;
+
+  /* Warning and neutral */
+  --prism-status-warning-fg: #334155;
+  --prism-status-warning-bg: #e2e8f0;
+  --prism-status-warning-border: #64748b;
+  --prism-status-warning-border-hover: #475569;
+  --prism-status-warning-solid: var(--fuse-navy-500);
+  --prism-status-warning-solid-border: var(--fuse-navy-600);
+  --prism-status-warning-shadow: rgba(71, 85, 105, 0.25);
+  --prism-status-neutral-solid: #5d6f83;
+  --prism-status-connector: #a8c5e8;
+  --prism-status-meta-muted: #5a678a;
+  --prism-status-slate: #5d779a;
+  --prism-status-slate-bg: #dce6f0;
+  --prism-status-slate-fg: #2c4a6a;
+  --prism-status-dot-muted: #b0b8c4;
+
+  /* Danger */
+  --prism-status-danger-fg: #bb1e1f;
+  --prism-status-danger-fg-muted: #9a1819;
+  --prism-status-danger-accent: #bb1e1f;
+  --prism-status-danger-bright: #bb1e1f;
+  --prism-status-danger-fill: #bb1e1f;
+  --prism-status-danger-bg: rgba(187, 30, 31, 0.18);
+  --prism-status-danger-bg-soft: rgba(187, 30, 31, 0.12);
+  --prism-status-danger-bg-pale: rgba(187, 30, 31, 0.08);
+  --prism-status-danger-border: rgba(187, 30, 31, 0.45);
+  --prism-status-danger-border-soft: rgba(187, 30, 31, 0.3);
+  --prism-status-danger-ring: #bb1e1f;
+  --prism-status-danger-icon: #bb1e1f;
+
+  /* Amber and pause */
+  --prism-status-amber-fg: #92400e;
+  --prism-status-amber-solid: #b45309;
+  --prism-status-amber-bg: #fffbeb;
+  --prism-status-amber-bg-hover: #fef3c7;
+  --prism-status-amber-ring: #f59e0b;
+  --prism-status-amber-border: #fdba74;
+  --prism-status-pause-fg: #9a5a00;
+  --prism-status-pause-border: #fed7aa;
+  --prism-status-chip-progress-bg: #d0e6ff;
+  --prism-status-chip-neutral-bg: #f8e196;
+  --prism-status-chip-neutral-ring: #e8c95a;
+  --prism-status-chip-count-bg: #d8d8d8;
+
+  /* Component and milestone colors */
+  --prism-chip-direct: var(--prism-status-success-fg);
+  --prism-chip-indirect: var(--prism-status-danger-accent);
+  --prism-avatar-wash: #fbf8ff;
+  --prism-primary-avatar-bg: #e8f0fe;
+  --prism-status-success-avatar-bg: #e8f5e9;
+  --prism-status-milestone-complete-bg: #dcf7d8;
+  --prism-status-milestone-complete-fg: #0f6b36;
+  --prism-status-milestone-warning-bg: #fff3cd;
+  --prism-status-milestone-warning-fg: #856404;
+
+  /* Typography */
+  --prism-font-family: "Source Sans Pro", "Segoe UI", Arial, sans-serif;
+  --prism-font-size-10: 0.625rem;
+  --prism-font-size-13: 0.8125rem;
+  --prism-font-size-14: 0.875rem;
+  --prism-font-size-16: 1rem;
+  --prism-font-size-18: 1.125rem;
+  --prism-font-size-20: 1.25rem;
+  --prism-font-size-24: 1.5rem;
+  --prism-font-size-28: 1.75rem;
+  --prism-font-size-32: 2rem;
+  --prism-font-size-48: 3rem;
+  --prism-font-weight-100: 100;
+  --prism-font-weight-300: 300;
+  --prism-font-weight-400: 400;
+  --prism-font-weight-500: 500;
+  --prism-font-weight-600: 600;
+  --prism-font-weight-700: 700;
+  --prism-font-weight-800: 800;
+  --prism-font-weight-900: 900;
+  --prism-line-height-13: 1.125rem;
+  --prism-line-height-14: 1.25rem;
+  --prism-line-height-16: 1.5rem;
+  --prism-line-height-18: 1.5rem;
+  --prism-line-height-20: 1.75rem;
+
+  /* Spacing */
+  --prism-space-0: 0;
+  --prism-space-1: 4px;
+  --prism-space-2: 8px;
+  --prism-space-2_5: 10px;
+  --prism-space-3: 12px;
+  --prism-space-4: 16px;
+  --prism-space-5: 20px;
+  --prism-space-6: 24px;
+  --prism-space-7: 28px;
+  --prism-space-8: 32px;
+  --prism-space-10: 40px;
+  --prism-space-12: 48px;
+
+  /* Controls and radii */
+  --prism-control-height: 32px;
+  --prism-control-height-sm: 28px;
+  --prism-radius-control: 4px;
+  --prism-radius-card: 8px;
+  --prism-radius-round: 9999px;
+
+  /* Overlays and elevation */
+  --prism-overlay: color-mix(in srgb, var(--fuse-black-500) 50%, transparent);
+  --prism-overlay-strong: color-mix(in srgb, var(--fuse-black-500) 70%, transparent);
+  --prism-overlay-heavy: color-mix(in srgb, var(--fuse-black-500) 80%, transparent);
+  --prism-shadow-card: 0 2px 12px color-mix(in srgb, var(--fuse-navy-900) 7%, transparent);
+  --prism-shadow-card-sm: 0 1px 2px color-mix(in srgb, var(--fuse-navy-900) 5%, transparent);
+  --prism-shadow-elevate:
+    0 1px 8px color-mix(in srgb, var(--fuse-navy-900) 7%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--fuse-black-500) 5%, transparent);
+
+  /* Legacy Prism Angular aliases */
+  --exxatprimary: var(--prism-primary);
+  --exxatbrand-primary: var(--prism-primary);
+  --exxatchip-direct: var(--prism-chip-direct);
+  --exxatchip-indirect: var(--prism-chip-indirect);
+  --exxatbrand-purple: var(--prism-brand-purple);
+  --exxatbrand-cyan: var(--prism-brand-cyan);
+}

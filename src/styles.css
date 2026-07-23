@@ -1,0 +1,70 @@
+@import url("https://fonts.googleapis.com/css2?family=Source+Sans+Pro:ital,wght@0,200;0,300;0,400;0,600;0,700;0,900;1,200;1,300;1,400;1,600;1,700;1,900&display=swap");
+@import "tailwindcss";
+@import "./styles/prism-tokens.css";
+
+@source "./app/**/*.{html,ts}";
+@source "./index.html";
+
+@theme inline {
+  --font-sans: var(--prism-font-family);
+
+  --color-prism-primary: var(--prism-primary);
+  --color-prism-primary-hover: var(--prism-primary-hover);
+  --color-prism-primary-muted: var(--prism-primary-muted);
+  --color-prism-primary-subtle: var(--prism-primary-subtle);
+  --color-prism-primary-faint: var(--prism-primary-faint);
+  --color-prism-primary-hover-faint: var(--prism-primary-hover-faint);
+  --color-prism-page-bg: var(--prism-page-bg);
+  --color-prism-surface: var(--prism-surface);
+  --color-prism-surface-muted: var(--prism-surface-muted);
+  --color-prism-surface-hover: var(--prism-surface-hover);
+  --color-prism-text: var(--prism-text-primary);
+  --color-prism-text-secondary: var(--prism-text-secondary);
+  --color-prism-text-disabled: var(--prism-text-disabled);
+  --color-prism-text-inverse: var(--prism-text-inverse);
+  --color-prism-text-link: var(--prism-text-link);
+  --color-prism-border: var(--prism-border);
+  --color-prism-border-muted: var(--prism-border-muted);
+  --color-prism-border-light: var(--prism-border-light);
+  --color-prism-danger: var(--prism-status-danger-fg);
+  --color-prism-success: var(--prism-status-success-fg);
+  --color-prism-brand-pink: var(--prism-brand-pink);
+  --color-fuse-navy-50: var(--fuse-navy-50);
+  --color-fuse-navy-200: var(--fuse-navy-200);
+  --color-fuse-navy-500: var(--fuse-navy-500);
+  --color-fuse-navy-600: var(--fuse-navy-600);
+
+  --text-prism-13: var(--prism-font-size-13);
+  --text-prism-14: var(--prism-font-size-14);
+  --text-prism-16: var(--prism-font-size-16);
+  --text-prism-18: var(--prism-font-size-18);
+
+  --radius-prism: var(--prism-radius-control);
+  --radius-prism-card: var(--prism-radius-card);
+
+  --shadow-prism-card: var(--prism-shadow-card);
+  --shadow-prism-elevate: var(--prism-shadow-elevate);
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+app-root {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+body {
+  overflow: auto;
+  background: var(--prism-page-bg);
+  font-family: var(--prism-font-family);
+  font-size: var(--prism-font-size-14);
+  line-height: var(--prism-line-height-14);
+  color: var(--prism-text-primary);
+  -webkit-font-smoothing: antialiased;
+}

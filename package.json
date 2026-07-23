@@ -1,0 +1,40 @@
+{
+  "name": "sites-dashboard",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build",
+    "watch": "ng build --watch --configuration development",
+    "test": "tsx src/app/custom-views/custom-views.spec.ts",
+    "deploy": "npm run build && wrangler deploy",
+    "cf:deploy": "npm run deploy"
+  },
+  "private": true,
+  "packageManager": "npm@11.16.0",
+  "dependencies": {
+    "@angular/common": "^22.0.0",
+    "@angular/compiler": "^22.0.0",
+    "@angular/core": "^22.0.0",
+    "@angular/forms": "^22.0.0",
+    "@angular/platform-browser": "^22.0.0",
+    "@angular/router": "^22.0.0",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.0.8",
+    "@angular/cli": "^22.0.8",
+    "@angular/compiler-cli": "^22.0.0",
+    "@tailwindcss/postcss": "^4.3.3",
+    "@types/jasmine": "^6.0.0",
+    "jasmine-core": "^6.3.0",
+    "playwright": "^1.61.1",
+    "postcss": "^8.5.22",
+    "prettier": "^3.8.1",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.23.1",
+    "typescript": "~6.0.2",
+    "wrangler": "^4.114.0"
+  }
+}

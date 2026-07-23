@@ -1,0 +1,8 @@
+name = "custom-views-framework"
+compatibility_date = "2025-07-24"
+workers_dev = true
+
+[assets]
+directory = "./dist/sites-dashboard/browser"
+not_found_handling = "single-page-application"
+html_handling = "auto"
