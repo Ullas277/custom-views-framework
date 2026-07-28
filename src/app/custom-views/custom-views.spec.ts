@@ -328,7 +328,7 @@ run('views alias matches myViews; allViews dedupes owned canonical copies', () =
   );
 });
 
-run('foreign editable allows patch and saveAsNew; non-editable rejects mutations', () => {
+run('foreign editable allows patch and saveChanges; non-editable rejects mutations', () => {
   const storage = new MemoryViewsAdapter();
   const service = createCustomViewsService({
     gridId: 'locations',
@@ -344,15 +344,32 @@ run('foreign editable allows patch and saveAsNew; non-editable rejects mutations
   service.applyView(shared.id);
   assert.equal(service.ownsActiveView(), false);
   assert.equal(service.canEditActiveView(), true);
+  assert.equal(service.canSaveChangesToActive(), true);
   assert.equal(service.activeViewReadOnly(), false);
 
   service.patchWorkingState({ searchTerm: 'bob-edit' });
   assert.equal(service.isModified(), true);
-  assert.throws(() => service.saveChanges(), /Only the owner/);
+  const saved = service.saveChanges();
+  assert.equal(saved.state.searchTerm, 'bob-edit');
+  assert.equal(service.isModified(), false);
   assert.throws(() => service.renameView(shared.id, 'Nope'), /Only the owner/);
   assert.throws(() => service.deleteView(shared.id), /Only the owner/);
   assert.throws(() => service.setEditable(shared.id, false), /Only the owner/);
   assert.throws(() => service.setDefault(shared.id), /Foreign views cannot/);
+
+  const catalog = storage.load(viewsCatalogKey('locations')) as {
+    views: Array<{ id: string; state: { searchTerm: string } }>;
+  };
+  assert.equal(
+    catalog.views.find((view) => view.id === shared.id)?.state.searchTerm,
+    'bob-edit',
+  );
+
+  const aliceStore = storage.load(viewsStorageKey('alice', 'locations')) as GridViewsStore;
+  assert.equal(
+    aliceStore.views.find((view) => view.id === shared.id)?.state.searchTerm,
+    'bob-edit',
+  );
 
   service.switchUser({ id: 'alice', name: 'Alice' });
   service.setEditable(shared.id, false);
@@ -361,6 +378,7 @@ run('foreign editable allows patch and saveAsNew; non-editable rejects mutations
   service.applyView(shared.id);
   assert.equal(service.activeViewReadOnly(), true);
   assert.equal(service.canEditActiveView(), false);
+  assert.equal(service.canSaveChangesToActive(), false);
   assert.throws(() => service.patchWorkingState({ searchTerm: 'x' }), /read-only/);
   assert.throws(
     () => service.setWorkingState(createExxatDefaultState()),
@@ -398,6 +416,64 @@ run('saveAsNew forks foreign working state into owned non-editable view', () => 
   assert.ok(originalCatalog);
   assert.equal(originalCatalog!.ownerId, 'alice');
   assert.equal(originalCatalog!.state.searchTerm, 'original');
+});
+
+run('isNameTaken and suggestUniqueName handle collisions', () => {
+  const storage = new MemoryViewsAdapter();
+  const service = createCustomViewsService({
+    gridId: 'locations',
+    userId: 'alice',
+    userDisplayName: 'Alice',
+    storage,
+  });
+  service.patchWorkingState({ searchTerm: 'a' });
+  service.saveAsNew('My Filters');
+  assert.equal(service.isNameTaken('my filters'), true);
+  assert.equal(service.isNameTaken('Other'), false);
+  assert.equal(service.suggestUniqueName('My Filters'), 'My Filters (2)');
+  service.patchWorkingState({ searchTerm: 'b' });
+  service.saveAsNew('My Filters (2)');
+  assert.equal(service.suggestUniqueName('My Filters'), 'My Filters (3)');
+  assert.throws(() => service.saveAsNew('My Filters'), /already exists/);
+});
+
+run('findViewWithSameState detects duplicate filter configurations', () => {
+  const storage = new MemoryViewsAdapter();
+  const service = createCustomViewsService({
+    gridId: 'locations',
+    userId: 'alice',
+    userDisplayName: 'Alice',
+    storage,
+  });
+  service.patchWorkingState({
+    searchTerm: 'dup',
+    filters: { status: { kind: 'static', value: 'Active' } },
+  });
+  const first = service.saveAsNew('Active Dup');
+  service.applyView(EXXAT_DEFAULT_VIEW_ID);
+  service.patchWorkingState({
+    searchTerm: 'dup',
+    filters: { status: { kind: 'static', value: 'Active' } },
+  });
+  const match = service.findViewWithSameState();
+  assert.ok(match);
+  assert.equal(match!.id, first.id);
+  assert.equal(service.findViewWithSameState(first.id), null);
+});
+
+run('applyView replaces dirty working state without guard at service layer', () => {
+  const storage = new MemoryViewsAdapter();
+  const service = createCustomViewsService({
+    gridId: 'locations',
+    userId: 'alice',
+    userDisplayName: 'Alice',
+    storage,
+  });
+  service.patchWorkingState({ searchTerm: 'dirty' });
+  assert.equal(service.isModified(), true);
+  service.applyView(EXXAT_DEFAULT_VIEW_ID);
+  assert.equal(service.isModified(), false);
+  assert.equal(service.workingState()?.searchTerm, '');
 });
 
 run('Exxat pin preference persists per user across switchUser', () => {

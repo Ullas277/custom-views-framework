@@ -13,14 +13,20 @@ import { SavedView } from '../models';
         aria-haspopup="listbox"
         (click)="toggle()"
       >
-        <span class="max-w-[180px] truncate font-medium">{{ activeView().name }}</span>
-        @if (isDefault()) {
-          <span
-            class="rounded-full bg-prism-primary-muted px-1.5 py-0.5 text-prism-13 font-semibold text-prism-primary"
-            title="Default view"
-          >
-            Default
+        @if (isModified()) {
+          <span class="max-w-[180px] truncate font-medium text-prism-text-disabled">
+            Unsaved view
           </span>
+        } @else {
+          <span class="max-w-[180px] truncate font-medium">{{ activeView().name }}</span>
+          @if (isDefault()) {
+            <span
+              class="rounded-full bg-prism-primary-muted px-1.5 py-0.5 text-prism-13 font-semibold text-prism-primary"
+              title="Default view"
+            >
+              Default
+            </span>
+          }
         }
         <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="m6 9 6 6 6-6" />
@@ -40,9 +46,9 @@ import { SavedView } from '../models';
             <button
               type="button"
               class="mx-1 flex w-[calc(100%-0.5rem)] min-w-0 items-center gap-2 rounded-prism px-2 py-1.5 text-left text-prism-14 hover:bg-prism-surface-hover"
-              [class.bg-prism-primary-muted]="view.id === activeView().id"
+              [class.bg-prism-primary-muted]="view.id === activeView().id && !isModified()"
               role="option"
-              [attr.aria-selected]="view.id === activeView().id"
+              [attr.aria-selected]="view.id === activeView().id && !isModified()"
               (click)="select(view.id)"
             >
               <span class="truncate">{{ view.name }}</span>
@@ -81,6 +87,7 @@ export class ViewSwitcherComponent {
   readonly activeView = input.required<SavedView>();
   readonly defaultViewId = input<string | null>(null);
   readonly isDefault = input(false);
+  readonly isModified = input(false);
 
   readonly viewSelected = output<string>();
   readonly manage = output<void>();

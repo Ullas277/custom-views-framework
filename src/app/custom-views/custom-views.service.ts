@@ -262,6 +262,13 @@ export class CustomViewsService {
     return !active.isEditable;
   });
   readonly canEditActiveView = computed(() => !this.activeViewReadOnly());
+  /** Owner, or non-owner on a shared editable view — can overwrite via Save changes. */
+  readonly canSaveChangesToActive = computed(() => {
+    const active = this.activeView();
+    if (active.isSystem) return false;
+    if (active.ownerId === this.currentUserSignal().id) return true;
+    return active.isEditable;
+  });
 
   constructor(options: CustomViewsOptions) {
     this.userId = options.userId ?? 'demo-user';
@@ -550,20 +557,58 @@ export class CustomViewsService {
     if (active.isSystem) {
       throw new Error('Cannot update the Exxat View.');
     }
-    this.assertOwnsView(active, 'save changes to');
+    if (!this.canSaveChangesToActive()) {
+      throw new Error('Only the owner can save changes to this view.');
+    }
 
     const now = new Date().toISOString();
     const state = cloneGridState(this.workingStateSignal()!);
-    const store = this.storeSignal()!;
-    const views = store.views.map((view) =>
-      view.id === active.id ? { ...view, state, updatedAt: now } : view,
-    );
-    const updated = views.find((view) => view.id === active.id)!;
-    this.persistStore({ ...store, views });
+    const updated: SavedView = {
+      ...active,
+      state,
+      updatedAt: now,
+      isPinned: false,
+    };
+
+    if (active.ownerId === this.userId) {
+      const store = this.storeSignal()!;
+      const views = store.views.map((view) =>
+        view.id === active.id
+          ? { ...view, state, updatedAt: now }
+          : view,
+      );
+      const ownedUpdated = views.find((view) => view.id === active.id)!;
+      this.persistStore({ ...store, views });
+      this.upsertCatalogView(ownedUpdated);
+      this.activeViewIdSignal.set(active.id);
+      this.workingStateSignal.set(cloneGridState(state));
+      return ownedUpdated;
+    }
+
+    // Foreign editable: write catalog + owner's personal store so hydrates stay in sync.
     this.upsertCatalogView(updated);
+    this.patchOwnerStoreView(updated);
     this.activeViewIdSignal.set(active.id);
     this.workingStateSignal.set(cloneGridState(state));
     return updated;
+  }
+
+  private patchOwnerStoreView(updated: SavedView): void {
+    const ownerKey = viewsStorageKey(updated.ownerId, this.gridId);
+    const loaded = this.storage.load(ownerKey) as GridViewsStore | null;
+    if (!loaded || loaded.version !== 1) return;
+    if (!loaded.views.some((view) => view.id === updated.id)) return;
+    const views = loaded.views.map((view) =>
+      view.id === updated.id
+        ? {
+            ...view,
+            state: cloneGridState(updated.state),
+            updatedAt: updated.updatedAt,
+            isEditable: updated.isEditable,
+          }
+        : view,
+    );
+    this.storage.save(ownerKey, { ...loaded, views });
   }
 
   saveAsNew(name: string): SavedView {
@@ -708,6 +753,9 @@ export class CustomViewsService {
     if (!existing) {
       throw new Error('Only the owner can delete this view.');
     }
+    if (existing.isSystem) {
+      throw new Error('Cannot delete the Exxat View.');
+    }
     this.assertOwnsView(existing, 'delete');
 
     const wasDefault = store.defaultViewId === viewId;
@@ -717,6 +765,7 @@ export class CustomViewsService {
       (id) => id !== viewId,
     );
 
+    // Deleting the personal default clears it so Exxat View becomes default.
     this.persistStore({
       ...store,
       views,
@@ -768,6 +817,29 @@ export class CustomViewsService {
       (view) =>
         view.id !== excludingId &&
         view.name.trim().toLowerCase() === normalized,
+    );
+  }
+
+  /** Next available name like "Foo", "Foo (2)", "Foo (3)", … within my views. */
+  suggestUniqueName(baseName: string, excludingId?: string): string {
+    const trimmed = baseName.trim() || 'My view';
+    if (!this.isNameTaken(trimmed, excludingId)) return trimmed;
+    let index = 2;
+    while (this.isNameTaken(`${trimmed} (${index})`, excludingId)) {
+      index += 1;
+    }
+    return `${trimmed} (${index})`;
+  }
+
+  /** Another of my personal views with the same grid state as current working state. */
+  findViewWithSameState(excludingId?: string): SavedView | null {
+    const working = this.workingStateSignal();
+    if (!working) return null;
+    return (
+      this.personalViews().find(
+        (view) =>
+          view.id !== excludingId && gridStatesEqual(view.state, working),
+      ) ?? null
     );
   }
 

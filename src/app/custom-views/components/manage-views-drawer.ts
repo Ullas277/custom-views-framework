@@ -278,23 +278,28 @@ type ViewsTab = 'my' | 'all';
               [class.is-menu-open]="menuViewId() === view.id"
               [attr.data-view-id]="view.id"
               [attr.aria-current]="activeViewId() === view.id ? 'true' : null"
-              (click)="selectView(view.id)"
+              (click)="openView(view.id)"
             >
               <div class="flex items-start gap-2">
                 <div class="min-w-0 flex-1">
                   @if (renamingId() === view.id) {
                     <input
                       class="w-full rounded-prism border border-prism-border-muted px-2 py-1.5 text-prism-14 outline-none focus:border-prism-primary"
+                      [class.border-prism-danger]="!!renameError(view)"
                       [value]="renameValue()"
                       (click)="$event.stopPropagation()"
                       (input)="renameValue.set(($any($event.target)).value)"
                       (keydown.enter)="commitRename(view)"
                       (keydown.escape)="cancelRename()"
                     />
+                    @if (renameError(view)) {
+                      <p class="mt-1 text-prism-13 text-prism-danger">{{ renameError(view) }}</p>
+                    }
                     <div class="mt-2 flex gap-2">
                       <button
                         type="button"
-                        class="rounded-prism bg-prism-primary px-2.5 py-1 text-prism-13 font-semibold text-prism-text-inverse"
+                        class="rounded-prism bg-prism-primary px-2.5 py-1 text-prism-13 font-semibold text-prism-text-inverse disabled:opacity-50"
+                        [disabled]="!!renameError(view) || !renameValue().trim()"
                         (click)="commitRename(view); $event.stopPropagation()"
                       >
                         Save
@@ -434,7 +439,7 @@ type ViewsTab = 'my' | 'all';
                             class="block w-full px-3 py-2 text-left text-prism-14 text-prism-danger hover:bg-red-50"
                             (click)="requestDelete(view)"
                           >
-                            Delete
+                            {{ isDefaultView(view) ? 'Delete default…' : 'Delete' }}
                           </button>
                         } @else if (view.isSystem) {
                           <button
@@ -488,6 +493,9 @@ export class ManageViewsDrawerComponent {
   readonly activeViewId = input<string | null>(null);
   readonly defaultViewId = input<string | null>(null);
   readonly canSaveMore = input(true);
+  readonly isNameTaken = input<(name: string, excludingId?: string) => boolean>(
+    () => false,
+  );
 
   readonly closed = output<void>();
   readonly viewSelected = output<string>();
@@ -547,22 +555,21 @@ export class ManageViewsDrawerComponent {
   }
 
   protected openView(viewId: string): void {
-    this.selectView(viewId);
-    this.closeDrawer();
+    if (this.renamingId() === viewId) return;
+    this.menuViewId.set(null);
+    this.cancelRename();
+    // Parent applies the view (with dirty-leave guard) and closes this drawer.
+    this.viewSelected.emit(viewId);
   }
 
   protected saveThisView(viewId: string): void {
     if (!this.canSaveMore()) return;
     this.menuViewId.set(null);
     this.saveViewRequested.emit(viewId);
-    this.closeDrawer();
   }
 
   protected selectView(viewId: string): void {
-    if (this.renamingId() === viewId) return;
-    this.menuViewId.set(null);
-    if (this.activeViewId() === viewId) return;
-    this.viewSelected.emit(viewId);
+    this.openView(viewId);
   }
 
   protected toggleMenu(viewId: string): void {
@@ -676,8 +683,19 @@ export class ManageViewsDrawerComponent {
   }
 
   protected commitRename(view: SavedView): void {
-    this.renamed.emit({ id: view.id, name: this.renameValue().trim() });
+    const trimmed = this.renameValue().trim();
+    if (!trimmed || this.renameError(view)) return;
+    this.renamed.emit({ id: view.id, name: trimmed });
     this.cancelRename();
+  }
+
+  protected renameError(view: SavedView): string | null {
+    const trimmed = this.renameValue().trim();
+    if (!trimmed) return 'View name is required.';
+    if (this.isNameTaken()(trimmed, view.id)) {
+      return 'A view with this name already exists.';
+    }
+    return null;
   }
 
   protected toggleDefault(view: SavedView): void {
@@ -689,7 +707,15 @@ export class ManageViewsDrawerComponent {
     }
   }
 
+  protected isDefaultView(view: SavedView): boolean {
+    if (this.defaultViewId()) {
+      return this.defaultViewId() === view.id;
+    }
+    return Boolean(view.isSystem);
+  }
+
   protected requestDelete(view: SavedView): void {
+    if (view.isSystem) return;
     this.menuViewId.set(null);
     this.deleteRequested.emit(view);
   }

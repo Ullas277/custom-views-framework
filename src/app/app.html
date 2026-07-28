@@ -149,11 +149,12 @@
         </div>
       }
 
-      @if (isForeignActiveView() || (isModified() && canEditActiveView())) {
+      @if (showFilterBarSaveThisView()) {
         <button
           type="button"
           class="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-prism px-3 py-1.5 text-prism-14 font-semibold text-prism-primary hover:bg-prism-primary-faint disabled:cursor-not-allowed disabled:text-prism-text-disabled"
           [disabled]="!canSaveMore()"
+          [title]="canSaveMore() ? 'Save this view to My views' : 'You can save up to 10 views.'"
           (click)="openSaveDialog()"
         >
           <span class="text-prism-18 font-normal leading-none">+</span>
@@ -163,7 +164,7 @@
 
       <div
         class="relative flex h-full items-center border-l border-prism-border px-2"
-        [class.ml-auto]="!(isForeignActiveView() || (isModified() && canEditActiveView()))"
+        [class.ml-auto]="!showFilterBarSaveThisView()"
       >
         <button type="button" class="grid h-8 w-8 place-items-center rounded-prism hover:bg-prism-surface-hover" aria-label="Export locations" title="Export">
           <svg class="h-5 w-5 stroke-fuse-navy-600" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -219,62 +220,101 @@
       </div>
     </section>
 
-    <div class="flex min-h-[35px] shrink-0 flex-wrap items-center gap-2 border-x border-prism-border bg-prism-surface px-2.5 py-1.5">
-      <app-view-switcher
-        [views]="views()"
-        [activeView]="activeView()"
-        [defaultViewId]="defaultViewId()"
-        [isDefault]="isActiveDefault()"
-        (viewSelected)="onViewSelected($event)"
-        (manage)="manageOpen.set(true)"
-      />
-      <span class="text-prism-13 font-medium italic text-prism-text-secondary">
-        ({{ filteredLocations().length }} results found)
-      </span>
+    <div class="flex min-h-[35px] w-full shrink-0 flex-wrap items-center justify-between gap-2 border-x border-prism-border bg-prism-surface px-2.5 py-1.5">
+      <div class="flex min-w-0 flex-wrap items-center gap-2">
+        <app-view-switcher
+          [views]="views()"
+          [activeView]="activeView()"
+          [defaultViewId]="defaultViewId()"
+          [isDefault]="isActiveDefault()"
+          [isModified]="isModified()"
+          (viewSelected)="onViewSelected($event)"
+          (manage)="manageOpen.set(true)"
+        />
+        <span class="text-prism-13 font-medium italic text-prism-text-secondary">
+          ({{ filteredLocations().length }} results found)
+        </span>
 
-      @if (activeViewReadOnly()) {
-        <p
-          class="rounded-prism bg-slate-100 px-2.5 py-1 text-prism-13 text-prism-text-secondary"
-          role="status"
-        >
-          Read-only · {{ activeView().createdBy }}
-        </p>
-      }
-
-      @if (isModified() && canEditActiveView()) {
-        @if (ownsActiveView()) {
-          <button
-            type="button"
-            class="rounded-prism bg-prism-primary px-2.5 py-1 text-prism-13 font-semibold text-prism-text-inverse hover:bg-prism-primary-hover"
-            (click)="saveChanges()"
+        @if (activeViewReadOnly()) {
+          <p
+            class="rounded-prism bg-slate-100 px-2.5 py-1 text-prism-13 text-prism-text-secondary"
+            role="status"
           >
-            Save changes
-          </button>
-          <button
-            type="button"
-            class="rounded-prism border border-prism-border px-2.5 py-1 text-prism-13 hover:bg-prism-surface-hover disabled:opacity-50"
-            [disabled]="!canSaveMore()"
-            (click)="openSaveDialog()"
-          >
-            Save as new view
-          </button>
-        } @else {
-          <button
-            type="button"
-            class="rounded-prism bg-prism-primary px-2.5 py-1 text-prism-13 font-semibold text-prism-text-inverse hover:bg-prism-primary-hover disabled:opacity-50"
-            [disabled]="!canSaveMore()"
-            (click)="openSaveDialog()"
-          >
-            Save this view
-          </button>
+            Read-only · {{ activeView().createdBy }}
+          </p>
         }
-        <button
-          type="button"
-          class="rounded-prism px-2.5 py-1 text-prism-13 text-prism-text-secondary hover:bg-prism-surface-hover"
-          (click)="discardChanges()"
-        >
-          Discard
-        </button>
+      </div>
+
+      @if (showDirtyCtas()) {
+        <div class="ml-auto flex shrink-0 flex-wrap items-center gap-2">
+          @if (showOwnedDirtyCtas()) {
+            <button
+              type="button"
+              class="rounded-prism bg-prism-primary px-2.5 py-1 text-prism-13 font-semibold text-prism-text-inverse hover:bg-prism-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+              [disabled]="!saveChangesEnabled()"
+              [title]="saveChangesEnabled() ? 'Save changes' : 'Apply filters or other changes to enable'"
+              (click)="saveChanges()"
+            >
+              Save changes
+            </button>
+            <button
+              type="button"
+              class="rounded-prism border border-prism-border px-2.5 py-1 text-prism-13 hover:bg-prism-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
+              [disabled]="!saveAsNewEnabled()"
+              [title]="
+                !canSaveMore()
+                  ? 'You can save up to 10 views.'
+                  : saveAsNewEnabled()
+                    ? 'Save as a new view'
+                    : 'Apply filters or other changes to enable'
+              "
+              (click)="openSaveDialog()"
+            >
+              Save as new view
+            </button>
+          } @else if (showForeignActiveCtas()) {
+            <button
+              type="button"
+              class="rounded-prism bg-prism-primary px-2.5 py-1 text-prism-13 font-semibold text-prism-text-inverse hover:bg-prism-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+              [disabled]="!saveAsNewEnabled()"
+              [title]="canSaveMore() ? 'Save this view to My views' : 'You can save up to 10 views.'"
+              (click)="openSaveDialog()"
+            >
+              Save view
+            </button>
+          } @else if (showExxatDirtyCtas()) {
+            <button
+              type="button"
+              class="rounded-prism bg-prism-primary px-2.5 py-1 text-prism-13 font-semibold text-prism-text-inverse hover:bg-prism-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+              [disabled]="!saveAsNewEnabled()"
+              [title]="
+                !canSaveMore()
+                  ? 'You can save up to 10 views.'
+                  : saveAsNewEnabled()
+                    ? 'Save this view'
+                    : 'Apply filters or other changes to enable'
+              "
+              (click)="openSaveDialog()"
+            >
+              Save this view
+            </button>
+          }
+          <button
+            type="button"
+            class="rounded-prism px-2.5 py-1 text-prism-13 text-prism-text-secondary hover:bg-prism-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
+            [disabled]="!discardEnabled()"
+            [title]="
+              isForeignActiveView() && !isModified()
+                ? 'Leave this shared view'
+                : discardEnabled()
+                  ? 'Discard unsaved changes'
+                  : 'No changes to discard'
+            "
+            (click)="discardChanges()"
+          >
+            Discard
+          </button>
+        </div>
       }
     </div>
 
@@ -641,8 +681,30 @@
   [open]="saveDialogOpen()"
   [suggestedName]="suggestedSaveName()"
   [error]="saveError()"
+  [isNameTaken]="isNameTakenFn"
+  [suggestUniqueName]="suggestUniqueNameFn"
+  [sameStateHint]="sameStateHint()"
   (confirmed)="onSaveConfirmed($event)"
-  (cancelled)="saveDialogOpen.set(false); saveError.set(null)"
+  (cancelled)="cancelSaveDialog()"
+/>
+
+<app-shared-save-confirm-dialog
+  [open]="sharedSaveConfirmOpen()"
+  [viewName]="activeView().name"
+  [createdBy]="activeView().createdBy"
+  [canSaveAsNew]="canSaveMore()"
+  [isShared]="isForeignEditableActive()"
+  (confirmed)="confirmSharedSave()"
+  (saveAsNew)="sharedSaveAsNew()"
+  (cancelled)="cancelSharedSave()"
+/>
+
+<app-unsaved-changes-dialog
+  [open]="unsavedLeaveOpen()"
+  [showSave]="canSaveFromLeaveDialog()"
+  (stay)="stayOnPage()"
+  (discardAndLeave)="discardAndLeave()"
+  (saveFirst)="saveFirstAndLeave()"
 />
 
 <app-manage-views-drawer
@@ -653,6 +715,7 @@
   [activeViewId]="activeViewId()"
   [defaultViewId]="defaultViewId()"
   [canSaveMore]="canSaveMore()"
+  [isNameTaken]="isNameTakenFn"
   (closed)="manageOpen.set(false)"
   (viewSelected)="onViewSelected($event)"
   (saveViewRequested)="onSaveViewRequested($event)"
@@ -666,12 +729,8 @@
 
 <app-confirm-dialog
   [open]="!!deleteTarget()"
-  title="Delete view"
-  [message]="
-    deleteTarget()
-      ? 'Delete “' + deleteTarget()!.name + '”? If it is your default or active view, the grid returns to Exxat View.'
-      : ''
-  "
+  [title]="deleteDialogTitle()"
+  [message]="deleteDialogMessage()"
   confirmLabel="Delete view"
   (confirmed)="confirmDelete()"
   (cancelled)="deleteTarget.set(null)"
