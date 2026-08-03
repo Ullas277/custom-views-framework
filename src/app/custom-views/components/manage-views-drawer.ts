@@ -54,7 +54,6 @@ type ViewsTab = 'my' | 'all';
     .view-card.is-selected {
       border-color: var(--prism-primary, #4f46e5);
       background: var(--prism-primary-muted, #eef2ff);
-      box-shadow: inset 3px 0 0 var(--prism-primary, #4f46e5);
     }
 
     .view-card.is-flipping {
@@ -103,38 +102,6 @@ type ViewsTab = 'my' | 'all';
       animation: pin-pop 320ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    .editable-switch {
-      position: relative;
-      width: 2rem;
-      height: 1.125rem;
-      border-radius: 999px;
-      border: 1px solid var(--prism-border, #d1d5db);
-      background: var(--prism-surface-hover, #f3f4f6);
-      transition: background-color 160ms ease, border-color 160ms ease;
-    }
-
-    .editable-switch[aria-checked='true'] {
-      background: var(--prism-primary, #4f46e5);
-      border-color: var(--prism-primary, #4f46e5);
-    }
-
-    .editable-switch::after {
-      content: '';
-      position: absolute;
-      top: 1px;
-      left: 1px;
-      width: 0.875rem;
-      height: 0.875rem;
-      border-radius: 999px;
-      background: #fff;
-      box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
-      transition: transform 160ms ease;
-    }
-
-    .editable-switch[aria-checked='true']::after {
-      transform: translateX(0.875rem);
-    }
-
     @keyframes pin-pop {
       0% { transform: scale(0.7) rotate(0deg); }
       55% { transform: scale(1.28) rotate(-22deg); }
@@ -169,9 +136,7 @@ type ViewsTab = 'my' | 'all';
       .view-card.is-flipping,
       .pin-button,
       .pin-button svg,
-      .pin-button.is-popping svg,
-      .editable-switch,
-      .editable-switch::after {
+      .pin-button.is-popping svg {
         animation: none !important;
         transition: none !important;
       }
@@ -341,23 +306,19 @@ type ViewsTab = 'my' | 'all';
                       {{ view.createdBy }}
                     </p>
                     @if (isOwned(view) && renamingId() !== view.id) {
-                      <div class="mt-2 flex items-center gap-2" (click)="$event.stopPropagation()">
-                        <button
-                          type="button"
-                          class="editable-switch"
-                          role="switch"
-                          [attr.aria-checked]="view.isEditable"
-                          [attr.aria-label]="
-                            view.isEditable
-                              ? 'Make “' + view.name + '” read-only for others'
-                              : 'Make “' + view.name + '” editable for others'
-                          "
-                          (click)="toggleEditable(view)"
-                        ></button>
-                        <span class="text-prism-13 leading-5 text-prism-text-secondary">
-                          {{ view.isEditable ? 'Editable' : 'Read-only' }}
-                        </span>
-                      </div>
+                      <label
+                        class="mt-2 inline-flex items-center gap-2 text-prism-13 leading-5 text-prism-text-secondary"
+                        (click)="$event.stopPropagation()"
+                      >
+                        <input
+                          type="checkbox"
+                          class="h-4 w-4 rounded border-prism-border accent-prism-primary"
+                          [checked]="view.isEditable"
+                          [attr.aria-label]="'Make “' + view.name + '” editable for others'"
+                          (change)="toggleEditable(view)"
+                        />
+                        Editable
+                      </label>
                     }
                   }
                 </div>
