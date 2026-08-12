@@ -11,7 +11,7 @@ import {
   ToastService,
   createCustomViewsService,
   resolveFilterValue,
-  suggestViewName,
+  countUnsavedChanges,
 } from './custom-views';
 import { ConfirmDialogComponent } from './custom-views/components/confirm-dialog';
 import { ManageViewsDrawerComponent } from './custom-views/components/manage-views-drawer';
@@ -109,11 +109,18 @@ export class App {
   protected readonly dragColumnId = signal<string | null>(null);
   protected readonly saveDialogOpen = signal(false);
   protected readonly manageOpen = signal(false);
+  protected readonly manageInitialTab = signal<'my' | 'favourites' | 'all'>('my');
   protected readonly saveError = signal<string | null>(null);
   protected readonly deleteTarget = signal<SavedView | null>(null);
   protected readonly userMenuOpen = signal(false);
+  protected readonly viewOptionsOpen = signal(false);
+  protected readonly renameDialogOpen = signal(false);
+  protected readonly renameDraft = signal('');
+  protected readonly renameError = signal<string | null>(null);
   protected readonly unsavedLeaveOpen = signal(false);
   protected readonly sharedSaveConfirmOpen = signal(false);
+  protected readonly resetConfirmOpen = signal(false);
+  protected readonly readOnlySaveConfirmOpen = signal(false);
   private readonly pendingLeave = signal<PendingLeaveAction | null>(null);
   private readonly pendingAfterSharedSave = signal<PendingLeaveAction | null>(null);
   private readonly pendingAfterSaveAsNew = signal<PendingLeaveAction | null>(null);
@@ -133,11 +140,29 @@ export class App {
   protected readonly views = this.viewsService.myViews;
   protected readonly myViews = this.viewsService.myViews;
   protected readonly allViews = this.viewsService.allViews;
+  protected readonly recentViews = this.viewsService.recentViews;
+  protected readonly favouriteViews = this.viewsService.favouriteViews;
   protected readonly personalViews = this.viewsService.personalViews;
+  protected readonly favouriteViewIds = computed(() =>
+    this.favouriteViews().map((view) => view.id),
+  );
   protected readonly activeView = this.viewsService.activeView;
   protected readonly activeViewId = this.viewsService.activeViewId;
   protected readonly defaultViewId = this.viewsService.defaultViewId;
   protected readonly isModified = this.viewsService.isModified;
+  protected readonly unsavedChangeCount = computed(() => {
+    const active = this.activeView();
+    const working = this.workingState();
+    if (!active || !working || !this.isModified()) return 0;
+    return countUnsavedChanges(active.state, working);
+  });
+  protected readonly unsavedChangesLabel = computed(() => {
+    const count = this.unsavedChangeCount();
+    if (count <= 0) return '';
+    return count === 1
+      ? '(1 unsaved change)'
+      : `(${count} unsaved changes)`;
+  });
   protected readonly canSaveMore = this.viewsService.canSaveMore;
   protected readonly workingState = this.viewsService.workingState;
   protected readonly ownsActiveView = this.viewsService.ownsActiveView;
@@ -154,28 +179,28 @@ export class App {
   protected readonly isForeignReadOnlyActive = computed(
     () => this.isForeignActiveView() && !this.activeView().isEditable,
   );
-  /** Filter-bar fork CTA hidden — foreign RO uses the right toolbar Save this view instead. */
+  /** Filter-bar fork CTA hidden — toolbar CTAs cover save paths. */
   protected readonly showFilterBarSaveThisView = computed(() => false);
-  /** Toolbar CTAs: visible for editable views and any foreign (shared) view. */
+  /** Toolbar CTAs always visible for editable contexts and foreign views. */
   protected readonly showDirtyCtas = computed(
     () => this.canEditActiveView() || this.isForeignActiveView(),
   );
-  /** Owned / Exxat: enable only when modified. Foreign: Save actions stay available on open. */
-  protected readonly saveChangesEnabled = computed(() => {
-    if (this.isForeignEditableActive()) return true;
-    return this.isModified() && this.canSaveChangesToActive();
-  });
+  protected readonly saveChangesEnabled = computed(
+    () =>
+      this.isModified() &&
+      (this.canSaveChangesToActive() || this.isForeignReadOnlyActive()),
+  );
   protected readonly saveAsNewEnabled = computed(() => {
     if (!this.canSaveMore()) return false;
-    if (this.isForeignActiveView()) return true;
     return this.isModified();
   });
-  protected readonly discardEnabled = computed(
-    () => this.isModified() || this.isForeignActiveView(),
-  );
   protected readonly showOwnedDirtyCtas = computed(() => this.ownsActiveView());
-  /** Someone else's view (editable or read-only): Save view + Discard. */
-  protected readonly showForeignActiveCtas = computed(() => this.isForeignActiveView());
+  protected readonly showForeignEditableCtas = computed(
+    () => this.isForeignEditableActive(),
+  );
+  protected readonly showForeignReadOnlyCtas = computed(
+    () => this.isForeignReadOnlyActive(),
+  );
   protected readonly showExxatDirtyCtas = computed(() => this.activeView().isSystem);
   protected readonly canSaveFromLeaveDialog = computed(
     () => this.canSaveChangesToActive() || this.canSaveMore(),
@@ -187,12 +212,7 @@ export class App {
       ? `You already have a view with these filters: “${match.name}”.`
       : null;
   });
-  protected readonly suggestedSaveName = computed(() => {
-    const base = this.isForeignActiveView()
-      ? `${this.activeView().name} copy`
-      : suggestViewName(this.workingState()?.filters ?? {});
-    return this.viewsService.suggestUniqueName(base);
-  });
+  protected readonly suggestedSaveName = computed(() => '');
   protected readonly isNameTakenFn = (name: string, excludingId?: string) =>
     this.viewsService.isNameTaken(name, excludingId);
   protected readonly suggestUniqueNameFn = (name: string) =>
@@ -201,6 +221,11 @@ export class App {
   protected readonly isActiveDefault = computed(() =>
     this.viewsService.isDefault(this.activeViewId()),
   );
+
+  protected readonly isActiveFavourite = computed(() => {
+    const active = this.activeView();
+    return this.favouriteViews().some((view) => view.id === active.id) || Boolean(active.isFavourite);
+  });
 
   protected readonly activeFilterCount = computed(
     () => Object.keys(this.workingState()?.filters ?? {}).length,
@@ -322,19 +347,16 @@ export class App {
   }
 
   protected updateSearch(event: Event): void {
-    if (this.activeViewReadOnly()) return;
     this.patchState({
       searchTerm: (event.target as HTMLInputElement).value,
     });
   }
 
   protected clearSearch(): void {
-    if (this.activeViewReadOnly()) return;
     this.patchState({ searchTerm: '' });
   }
 
   protected openFilters(): void {
-    if (this.activeViewReadOnly()) return;
     this.draftFilters.set(structuredClone(this.workingState()?.filters ?? {}));
     this.selectedFilterCategoryId.set('status');
     this.closeColumnsImmediate();
@@ -352,10 +374,6 @@ export class App {
   }
 
   protected applyFilters(): void {
-    if (this.activeViewReadOnly()) {
-      this.closeFilters();
-      return;
-    }
     this.patchState({ filters: structuredClone(this.draftFilters()) });
     this.closeFilters();
   }
@@ -365,7 +383,6 @@ export class App {
   }
 
   protected openColumns(): void {
-    if (this.activeViewReadOnly()) return;
     this.draftColumns.set([...this.visibleColumns()]);
     this.addColumnMenuOpen.set(false);
     this.closeFiltersImmediate();
@@ -395,10 +412,6 @@ export class App {
   }
 
   protected applyColumns(): void {
-    if (this.activeViewReadOnly()) {
-      this.closeColumns();
-      return;
-    }
     if (this.draftColumns().length === 0) {
       this.toast.error('Keep at least one column visible.');
       return;
@@ -563,7 +576,6 @@ export class App {
   }
 
   private setFilterFromSelect(field: string, raw: string): void {
-    if (this.activeViewReadOnly()) return;
     const filters = { ...this.workingState()!.filters };
     if (!raw) {
       delete filters[field];
@@ -579,7 +591,6 @@ export class App {
   }
 
   protected toggleSort(columnId: string): void {
-    if (this.activeViewReadOnly()) return;
     const current = this.workingState()?.sort;
     if (!current || current.columnId !== columnId) {
       this.patchState({ sort: { columnId, direction: 'asc' } });
@@ -599,7 +610,6 @@ export class App {
   }
 
   protected setPageSize(event: Event): void {
-    if (this.activeViewReadOnly()) return;
     const pageSize = Number((event.target as HTMLSelectElement).value);
     this.currentPage.set(1);
     this.patchState({ pageSize });
@@ -627,20 +637,30 @@ export class App {
     this.saveDialogOpen.set(true);
   }
 
+  /** Create view from toolbar (+) or switcher — snapshot current state. */
+  protected openCreateViewDialog(): void {
+    this.openSaveDialog();
+  }
+
+  protected openManageViews(tab: 'my' | 'favourites' | 'all' = 'my'): void {
+    this.viewOptionsOpen.set(false);
+    this.manageInitialTab.set(tab);
+    this.manageOpen.set(true);
+    this.closeColumnsImmediate();
+    this.closeFiltersImmediate();
+  }
+
   protected onSaveViewRequested(viewId: string): void {
     this.requestLeave({ type: 'saveViewRequested', viewId });
   }
 
   protected requestSaveChanges(): void {
-    if (!this.canSaveChangesToActive()) return;
-    // On a shared view with no local edits, offer Save as new instead of a no-op overwrite.
-    if (!this.isModified()) {
-      if (this.isForeignActiveView()) {
-        this.openSaveDialog();
-      }
+    if (!this.isModified()) return;
+    if (this.isForeignReadOnlyActive()) {
+      this.readOnlySaveConfirmOpen.set(true);
       return;
     }
-    // Always confirm before overwriting an existing saved view.
+    if (!this.canSaveChangesToActive()) return;
     this.sharedSaveConfirmOpen.set(true);
   }
 
@@ -659,12 +679,13 @@ export class App {
     this.pendingAfterSharedSave.set(null);
   }
 
-  protected sharedSaveAsNew(): void {
-    this.sharedSaveConfirmOpen.set(false);
-    const pending = this.pendingAfterSharedSave();
-    this.pendingAfterSharedSave.set(null);
-    if (pending) this.pendingAfterSaveAsNew.set(pending);
+  protected confirmReadOnlySaveAsNew(): void {
+    this.readOnlySaveConfirmOpen.set(false);
     this.openSaveDialog();
+  }
+
+  protected cancelReadOnlySaveAsNew(): void {
+    this.readOnlySaveConfirmOpen.set(false);
   }
 
   protected saveChanges(): void {
@@ -683,16 +704,36 @@ export class App {
   }
 
   protected discardChanges(): void {
-    // On someone else's view with no local edits, Discard leaves that view.
-    if (!this.isModified() && this.isForeignActiveView()) {
-      const fallbackId = this.defaultViewId() ?? EXXAT_DEFAULT_VIEW_ID;
-      this.applyViewNow(fallbackId);
-      this.toast.info('Left shared view.');
-      return;
-    }
     this.viewsService.discardChanges();
     this.currentPage.set(1);
-    this.toast.info('Discarded unsaved changes.');
+    this.toast.info('Reset changes.');
+  }
+
+  protected resetChanges(): void {
+    if (!this.isModified()) return;
+    this.resetConfirmOpen.set(true);
+  }
+
+  protected readonly resetDialogTitle = computed(() => 'Reset changes?');
+
+  protected readonly resetDialogMessage = computed(() => {
+    const view = this.activeView();
+    if (view.isSystem) {
+      return 'This will discard your unsaved changes and restore Exxat original view.';
+    }
+    if (this.isForeignEditableActive()) {
+      return `This will discard your unsaved changes and restore “${view.name}” to the version created by ${view.createdBy}.`;
+    }
+    return `This will discard your unsaved changes and restore “${view.name}” to its last saved version.`;
+  });
+
+  protected confirmResetChanges(): void {
+    this.resetConfirmOpen.set(false);
+    this.discardChanges();
+  }
+
+  protected cancelResetChanges(): void {
+    this.resetConfirmOpen.set(false);
   }
 
   protected onSaveConfirmed(name: string): void {
@@ -719,6 +760,7 @@ export class App {
 
   protected switchDemoUser(user: { id: string; name: string }): void {
     this.userMenuOpen.set(false);
+    this.viewOptionsOpen.set(false);
     if (user.id === this.currentUser().id) return;
     this.requestLeave({ type: 'switchUser', user });
   }
@@ -807,6 +849,8 @@ export class App {
     this.deleteTarget.set(null);
     this.unsavedLeaveOpen.set(false);
     this.sharedSaveConfirmOpen.set(false);
+    this.resetConfirmOpen.set(false);
+    this.readOnlySaveConfirmOpen.set(false);
     this.pendingLeave.set(null);
     this.pendingAfterSharedSave.set(null);
     this.pendingAfterSaveAsNew.set(null);
@@ -848,17 +892,82 @@ export class App {
     }
   }
 
-  protected onTogglePinned(viewId: string): void {
+  protected onToggleFavourite(viewId: string): void {
     try {
-      this.viewsService.togglePinned(viewId);
+      this.viewsService.toggleFavourite(viewId);
     } catch (error) {
       this.toast.error(this.errorMessage(error));
     }
   }
 
+  protected onTogglePinned(viewId: string): void {
+    this.onToggleFavourite(viewId);
+  }
+
+  protected toggleViewOptions(): void {
+    this.viewOptionsOpen.update((open) => !open);
+  }
+
+  protected toolbarToggleEditable(): void {
+    const view = this.activeView();
+    this.viewOptionsOpen.set(false);
+    this.onEditabilityChanged({ id: view.id, isEditable: !view.isEditable });
+  }
+
+  protected toolbarToggleDefault(): void {
+    const view = this.activeView();
+    this.viewOptionsOpen.set(false);
+    if (this.isActiveDefault()) {
+      this.onClearDefault();
+    } else {
+      this.onSetDefault(view.id);
+    }
+  }
+
+  protected toolbarToggleFavourite(): void {
+    this.viewOptionsOpen.set(false);
+    this.onToggleFavourite(this.activeView().id);
+  }
+
+  protected toolbarStartRename(): void {
+    this.viewOptionsOpen.set(false);
+    this.renameDraft.set(this.activeView().name);
+    this.renameError.set(null);
+    this.renameDialogOpen.set(true);
+  }
+
+  protected cancelToolbarRename(): void {
+    this.renameDialogOpen.set(false);
+    this.renameDraft.set('');
+    this.renameError.set(null);
+  }
+
+  protected confirmToolbarRename(): void {
+    const trimmed = this.renameDraft().trim();
+    if (!trimmed) {
+      this.renameError.set('View name is required.');
+      return;
+    }
+    if (this.viewsService.isNameTaken(trimmed, this.activeView().id)) {
+      this.renameError.set('A view with this name already exists.');
+      return;
+    }
+    try {
+      this.onRename({ id: this.activeView().id, name: trimmed });
+      this.cancelToolbarRename();
+    } catch (error) {
+      this.renameError.set(this.errorMessage(error));
+    }
+  }
+
+  protected toolbarRequestDelete(): void {
+    this.viewOptionsOpen.set(false);
+    this.requestDelete(this.activeView());
+  }
+
   protected requestDelete(view: SavedView): void {
     if (view.isSystem || view.id === EXXAT_DEFAULT_VIEW_ID) {
-      this.toast.error('The Exxat View cannot be deleted.');
+      this.toast.error('The Exxat original view cannot be deleted.');
       return;
     }
     this.deleteTarget.set(view);
@@ -877,7 +986,7 @@ export class App {
     const target = this.deleteTarget();
     if (!target) return '';
     if (this.isDeletingDefault()) {
-      return `“${target.name}” is your default view. Deleting it will make Exxat View your default.`;
+      return `“${target.name}” is your default view. Deleting it will make Exxat original view your default.`;
     }
     return `Delete “${target.name}”? This cannot be undone.`;
   });
@@ -887,7 +996,7 @@ export class App {
     if (!target) return;
     if (target.isSystem || target.id === EXXAT_DEFAULT_VIEW_ID) {
       this.deleteTarget.set(null);
-      this.toast.error('The Exxat View cannot be deleted.');
+      this.toast.error('The Exxat original view cannot be deleted.');
       return;
     }
     const wasDefault = this.viewsService.isDefault(target.id);
@@ -897,7 +1006,7 @@ export class App {
       this.currentPage.set(1);
       if (wasDefault || result.revertedToDefault) {
         this.toast.success(
-          `Deleted “${target.name}”. Your default is now Exxat View.`,
+          `Deleted “${target.name}”. Your default is now Exxat original view.`,
         );
       } else {
         this.toast.success(`Deleted “${target.name}”.`);
@@ -908,14 +1017,13 @@ export class App {
   }
 
   private patchState(patch: Partial<GridViewState>): void {
-    if (this.activeViewReadOnly()) return;
     try {
       this.viewsService.patchWorkingState(patch);
       if (patch.filters || patch.searchTerm || patch.pageSize) {
         this.currentPage.set(1);
       }
-    } catch {
-      // Read-only / assertion errors are handled by UI guards; avoid noisy toasts.
+    } catch (error) {
+      this.toast.error(this.errorMessage(error));
     }
   }
 
@@ -936,7 +1044,6 @@ export class App {
   }
 
   protected clearFilter(field: string): void {
-    if (this.activeViewReadOnly()) return;
     const filters = { ...this.workingState()!.filters };
     delete filters[field];
     this.patchState({ filters });

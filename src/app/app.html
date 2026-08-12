@@ -105,7 +105,7 @@
 
   <main class="flex min-h-0 flex-1 flex-col px-2.5 pb-2.5">
     <section class="mt-2 flex h-[42px] shrink-0 items-center rounded-t-prism border border-prism-border bg-prism-surface">
-      <label class="flex h-full w-[36%] max-w-[380px] items-center border-r border-prism-border px-3" [class.opacity-60]="activeViewReadOnly()">
+      <label class="flex h-full w-[36%] max-w-[380px] items-center border-r border-prism-border px-3">
         <svg class="h-4 w-4 shrink-0 stroke-fuse-navy-500" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
           <circle cx="11" cy="11" r="6.8"></circle>
           <path d="m16 16 4.2 4.2"></path>
@@ -113,16 +113,14 @@
         <input
           type="search"
           placeholder="Search"
-          class="h-full w-full bg-transparent px-2 text-prism-14 outline-none disabled:cursor-not-allowed"
+          class="h-full w-full bg-transparent px-2 text-prism-14 outline-none"
           [value]="workingState()?.searchTerm ?? ''"
-          [disabled]="activeViewReadOnly()"
           (input)="updateSearch($event)"
         />
         @if (workingState()?.searchTerm) {
           <button
             type="button"
-            class="text-prism-text-secondary disabled:cursor-not-allowed disabled:opacity-50"
-            [disabled]="activeViewReadOnly()"
+            class="text-prism-text-secondary"
             (click)="clearSearch()"
             aria-label="Clear search"
           >×</button>
@@ -136,8 +134,7 @@
             @for (entry of activeFilterEntries(); track entry[0]) {
               <button
                 type="button"
-                class="inline-flex shrink-0 items-center gap-1.5 rounded-prism bg-prism-surface-hover px-2 py-1 text-prism-13 font-medium text-prism-text-secondary hover:bg-prism-border-light disabled:cursor-not-allowed disabled:opacity-60"
-                [disabled]="activeViewReadOnly()"
+                class="inline-flex shrink-0 items-center gap-1.5 rounded-prism bg-prism-surface-hover px-2 py-1 text-prism-13 font-medium text-prism-text-secondary hover:bg-prism-border-light"
                 (click)="clearFilter(entry[0])"
                 [attr.aria-label]="'Clear filter ' + entry[0]"
               >
@@ -166,6 +163,33 @@
         class="relative flex h-full items-center border-l border-prism-border px-2"
         [class.ml-auto]="!showFilterBarSaveThisView()"
       >
+        <button
+          type="button"
+          class="grid h-8 w-8 place-items-center rounded-prism hover:bg-prism-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
+          aria-label="Create view"
+          title="Create view"
+          [disabled]="!canSaveMore()"
+          (click)="openCreateViewDialog()"
+        >
+          <svg class="h-5 w-5 stroke-fuse-navy-600" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 5v14"></path>
+            <path d="M5 12h14"></path>
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          class="grid h-8 w-8 place-items-center rounded-prism hover:bg-prism-surface-hover"
+          aria-label="Explore views"
+          title="Explore views"
+          (click)="openManageViews('all')"
+        >
+          <svg class="h-5 w-5 stroke-fuse-navy-600" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+        </button>
+
         <button type="button" class="grid h-8 w-8 place-items-center rounded-prism hover:bg-prism-surface-hover" aria-label="Export locations" title="Export">
           <svg class="h-5 w-5 stroke-fuse-navy-600" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M14 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9"></path>
@@ -177,22 +201,8 @@
         <button
           type="button"
           class="grid h-8 w-8 place-items-center rounded-prism hover:bg-prism-surface-hover"
-          aria-label="Manage views"
-          title="Manage views"
-          (click)="manageOpen.set(true); closeColumnsImmediate(); closeFiltersImmediate()"
-        >
-          <svg class="h-5 w-5 stroke-fuse-navy-600" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path>
-            <circle cx="12" cy="12" r="3"></circle>
-          </svg>
-        </button>
-
-        <button
-          type="button"
-          class="grid h-8 w-8 place-items-center rounded-prism hover:bg-prism-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
           aria-label="Edit columns"
           title="Edit columns"
-          [disabled]="activeViewReadOnly()"
           (click)="openColumns()"
         >
           <svg class="h-5 w-5 stroke-fuse-navy-600" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -203,10 +213,9 @@
         <div class="relative">
           <button
             type="button"
-            class="grid h-8 w-8 place-items-center rounded-prism hover:bg-prism-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
+            class="grid h-8 w-8 place-items-center rounded-prism hover:bg-prism-surface-hover"
             aria-label="Filter locations"
             title="Filters"
-            [disabled]="activeViewReadOnly()"
             (click)="openFilters()"
           >
             @if (activeFilterCount() > 0) {
@@ -217,19 +226,213 @@
             </svg>
           </button>
         </div>
+
+        <div class="relative">
+          <button
+            type="button"
+            class="grid h-8 w-8 place-items-center rounded-prism text-prism-18 leading-none hover:bg-prism-surface-hover"
+            aria-label="View options"
+            title="View options"
+            [attr.aria-expanded]="viewOptionsOpen()"
+            (click)="toggleViewOptions()"
+          >
+            ⋮
+          </button>
+          @if (viewOptionsOpen()) {
+            <div
+              class="fixed inset-0 z-30"
+              role="presentation"
+              (click)="viewOptionsOpen.set(false)"
+            ></div>
+            <div
+              class="absolute right-0 top-full z-40 mt-1 w-56 overflow-visible rounded-prism-card border border-prism-border bg-prism-surface py-1 shadow-prism-elevate"
+              role="menu"
+              aria-label="View options"
+            >
+              @if (ownsActiveView()) {
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="flex w-full items-center gap-2 px-3 py-2 text-left text-prism-14 leading-5 hover:bg-prism-surface-hover"
+                  (click)="toolbarToggleEditable()"
+                >
+                  @if (activeView().isEditable) {
+                    <svg class="h-4 w-4 shrink-0 text-prism-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="5" y="11" width="14" height="10" rx="2"></rect>
+                      <path d="M8 11V8a4 4 0 0 1 8 0v3"></path>
+                    </svg>
+                    Don't allow edits
+                  } @else {
+                    <svg class="h-4 w-4 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="5" y="11" width="14" height="10" rx="2"></rect>
+                      <path d="M8 11V7a4 4 0 0 1 7.5-2"></path>
+                    </svg>
+                    Allow edits
+                  }
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="flex w-full items-center gap-2 px-3 py-2 text-left text-prism-14 leading-5 hover:bg-prism-surface-hover"
+                  (click)="toolbarToggleDefault()"
+                >
+                  <svg class="h-4 w-4 shrink-0 text-prism-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 3l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4L7.5 16.7l.9-5L4.8 8.2l5-.7L12 3z"></path>
+                  </svg>
+                  {{ isActiveDefault() ? 'Clear default' : 'Set as default' }}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="flex w-full items-center gap-2 px-3 py-2 text-left text-prism-14 leading-5 hover:bg-prism-surface-hover"
+                  (click)="toolbarToggleFavourite()"
+                >
+                  <svg class="h-4 w-4 shrink-0 text-prism-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"></path>
+                  </svg>
+                  {{ isActiveFavourite() ? 'Remove favourite' : 'Mark as favourite' }}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="flex w-full items-center gap-2 px-3 py-2 text-left text-prism-14 leading-5 hover:bg-prism-surface-hover"
+                  (click)="toolbarStartRename()"
+                >
+                  <svg class="h-4 w-4 shrink-0 text-prism-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"></path>
+                    <path d="M13.5 6.5l3 3"></path>
+                  </svg>
+                  Rename
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="flex w-full items-center gap-2 px-3 py-2 text-left text-prism-14 text-prism-danger hover:bg-red-50"
+                  (click)="toolbarRequestDelete()"
+                >
+                  <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 7h16"></path>
+                    <path d="M9 7V5h6v2"></path>
+                    <path d="M7 7l1 13h8l1-13"></path>
+                    <path d="M10 11v6M14 11v6"></path>
+                  </svg>
+                  {{ isActiveDefault() ? 'Delete default…' : 'Delete' }}
+                </button>
+              } @else if (activeView().isSystem) {
+                @if (!isActiveDefault()) {
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="flex w-full items-center gap-2 px-3 py-2 text-left text-prism-14 leading-5 hover:bg-prism-surface-hover"
+                    (click)="toolbarToggleDefault()"
+                  >
+                    <svg class="h-4 w-4 shrink-0 text-prism-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M12 3l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4L7.5 16.7l.9-5L4.8 8.2l5-.7L12 3z"></path>
+                    </svg>
+                    Set as default
+                  </button>
+                }
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="flex w-full items-center gap-2 px-3 py-2 text-left text-prism-14 leading-5 hover:bg-prism-surface-hover"
+                  (click)="toolbarToggleFavourite()"
+                >
+                  <svg class="h-4 w-4 shrink-0 text-prism-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"></path>
+                  </svg>
+                  {{ isActiveFavourite() ? 'Remove favourite' : 'Mark as favourite' }}
+                </button>
+              } @else if (isForeignEditableActive()) {
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="flex w-full items-center gap-2 px-3 py-2 text-left text-prism-14 leading-5 hover:bg-prism-surface-hover"
+                  (click)="toolbarToggleDefault()"
+                >
+                  <svg class="h-4 w-4 shrink-0 text-prism-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 3l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4L7.5 16.7l.9-5L4.8 8.2l5-.7L12 3z"></path>
+                  </svg>
+                  {{ isActiveDefault() ? 'Clear default' : 'Set as default' }}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="flex w-full items-center gap-2 px-3 py-2 text-left text-prism-14 leading-5 hover:bg-prism-surface-hover"
+                  (click)="toolbarToggleFavourite()"
+                >
+                  <svg class="h-4 w-4 shrink-0 text-prism-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"></path>
+                  </svg>
+                  {{ isActiveFavourite() ? 'Remove favourite' : 'Mark as favourite' }}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="flex w-full items-center gap-2 px-3 py-2 text-left text-prism-14 leading-5 hover:bg-prism-surface-hover"
+                  (click)="toolbarStartRename()"
+                >
+                  <svg class="h-4 w-4 shrink-0 text-prism-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"></path>
+                    <path d="M13.5 6.5l3 3"></path>
+                  </svg>
+                  Rename
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="flex w-full items-center gap-2 px-3 py-2 text-left text-prism-14 text-prism-danger hover:bg-red-50"
+                  (click)="toolbarRequestDelete()"
+                >
+                  <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 7h16"></path>
+                    <path d="M9 7V5h6v2"></path>
+                    <path d="M7 7l1 13h8l1-13"></path>
+                    <path d="M10 11v6M14 11v6"></path>
+                  </svg>
+                  {{ isActiveDefault() ? 'Delete default…' : 'Delete' }}
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="flex w-full items-center gap-2 px-3 py-2 text-left text-prism-14 leading-5 hover:bg-prism-surface-hover"
+                  (click)="toolbarToggleDefault()"
+                >
+                  <svg class="h-4 w-4 shrink-0 text-prism-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 3l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4L7.5 16.7l.9-5L4.8 8.2l5-.7L12 3z"></path>
+                  </svg>
+                  {{ isActiveDefault() ? 'Clear default' : 'Set as default' }}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="flex w-full items-center gap-2 px-3 py-2 text-left text-prism-14 leading-5 hover:bg-prism-surface-hover"
+                  (click)="toolbarToggleFavourite()"
+                >
+                  <svg class="h-4 w-4 shrink-0 text-prism-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"></path>
+                  </svg>
+                  {{ isActiveFavourite() ? 'Remove favourite' : 'Mark as favourite' }}
+                </button>
+              }
+            </div>
+          }
+        </div>
       </div>
     </section>
 
     <div class="flex min-h-[35px] w-full shrink-0 flex-wrap items-center justify-between gap-2 border-x border-prism-border bg-prism-surface px-2.5 py-1.5">
       <div class="flex min-w-0 flex-wrap items-center gap-2">
         <app-view-switcher
-          [views]="views()"
+          [views]="recentViews()"
           [activeView]="activeView()"
           [defaultViewId]="defaultViewId()"
           [isDefault]="isActiveDefault()"
           [isModified]="isModified()"
           (viewSelected)="onViewSelected($event)"
-          (manage)="manageOpen.set(true)"
+          (manage)="openManageViews('my')"
+          (createView)="openCreateViewDialog()"
         />
         <span class="text-prism-13 font-medium italic text-prism-text-secondary">
           ({{ filteredLocations().length }} results found)
@@ -247,12 +450,16 @@
 
       @if (showDirtyCtas()) {
         <div class="ml-auto flex shrink-0 flex-wrap items-center gap-2">
-          @if (showOwnedDirtyCtas()) {
+          @if (unsavedChangesLabel()) {
+            <span class="text-prism-13 font-medium italic text-prism-text-secondary">
+              {{ unsavedChangesLabel() }}
+            </span>
+          }
+          @if (showOwnedDirtyCtas() || showForeignEditableCtas() || showForeignReadOnlyCtas()) {
             <button
               type="button"
               class="rounded-prism bg-prism-primary px-2.5 py-1 text-prism-13 font-semibold text-prism-text-inverse hover:bg-prism-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
               [disabled]="!saveChangesEnabled()"
-              [title]="saveChangesEnabled() ? 'Save changes' : 'Apply filters or other changes to enable'"
               (click)="saveChanges()"
             >
               Save changes
@@ -261,59 +468,38 @@
               type="button"
               class="rounded-prism border border-prism-border px-2.5 py-1 text-prism-13 hover:bg-prism-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
               [disabled]="!saveAsNewEnabled()"
-              [title]="
-                !canSaveMore()
-                  ? 'You can save up to 10 views.'
-                  : saveAsNewEnabled()
-                    ? 'Save as a new view'
-                    : 'Apply filters or other changes to enable'
-              "
               (click)="openSaveDialog()"
             >
-              Save as new view
+              Save as new
             </button>
-          } @else if (showForeignActiveCtas()) {
-            <button
-              type="button"
-              class="rounded-prism bg-prism-primary px-2.5 py-1 text-prism-13 font-semibold text-prism-text-inverse hover:bg-prism-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
-              [disabled]="!saveAsNewEnabled()"
-              [title]="canSaveMore() ? 'Save this view to My views' : 'You can save up to 10 views.'"
-              (click)="openSaveDialog()"
-            >
-              Save view
-            </button>
+            @if (isModified()) {
+              <button
+                type="button"
+                class="rounded-prism px-2.5 py-1 text-prism-13 text-prism-text-secondary hover:bg-prism-surface-hover"
+                (click)="resetChanges()"
+              >
+                Reset
+              </button>
+            }
           } @else if (showExxatDirtyCtas()) {
             <button
               type="button"
               class="rounded-prism bg-prism-primary px-2.5 py-1 text-prism-13 font-semibold text-prism-text-inverse hover:bg-prism-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
               [disabled]="!saveAsNewEnabled()"
-              [title]="
-                !canSaveMore()
-                  ? 'You can save up to 10 views.'
-                  : saveAsNewEnabled()
-                    ? 'Save this view'
-                    : 'Apply filters or other changes to enable'
-              "
               (click)="openSaveDialog()"
             >
-              Save this view
+              Save as new
             </button>
+            @if (isModified()) {
+              <button
+                type="button"
+                class="rounded-prism px-2.5 py-1 text-prism-13 text-prism-text-secondary hover:bg-prism-surface-hover"
+                (click)="resetChanges()"
+              >
+                Reset
+              </button>
+            }
           }
-          <button
-            type="button"
-            class="rounded-prism px-2.5 py-1 text-prism-13 text-prism-text-secondary hover:bg-prism-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
-            [disabled]="!discardEnabled()"
-            [title]="
-              isForeignActiveView() && !isModified()
-                ? 'Leave this shared view'
-                : discardEnabled()
-                  ? 'Discard unsaved changes'
-                  : 'No changes to discard'
-            "
-            (click)="discardChanges()"
-          >
-            Discard
-          </button>
         </div>
       }
     </div>
@@ -329,8 +515,7 @@
                 >
                   <button
                     type="button"
-                    class="inline-flex items-center gap-1 uppercase disabled:cursor-not-allowed disabled:opacity-60"
-                    [disabled]="activeViewReadOnly()"
+                    class="inline-flex items-center gap-1 uppercase"
                     (click)="toggleSort(columnId)"
                   >
                     {{ columnLabels[columnId] }}
@@ -370,9 +555,8 @@
         <label class="flex items-center gap-1">
           Items per page:
           <select
-            class="rounded-prism border border-prism-border-muted px-1 py-0.5 disabled:cursor-not-allowed disabled:opacity-60"
+            class="rounded-prism border border-prism-border-muted px-1 py-0.5"
             [value]="workingState()?.pageSize ?? 100"
-            [disabled]="activeViewReadOnly()"
             (change)="setPageSize($event)"
           >
             @for (size of pageSizeOptions; track size) {
@@ -679,7 +863,6 @@
 
 <app-save-view-dialog
   [open]="saveDialogOpen()"
-  [suggestedName]="suggestedSaveName()"
   [error]="saveError()"
   [isNameTaken]="isNameTakenFn"
   [suggestUniqueName]="suggestUniqueNameFn"
@@ -692,11 +875,23 @@
   [open]="sharedSaveConfirmOpen()"
   [viewName]="activeView().name"
   [createdBy]="activeView().createdBy"
-  [canSaveAsNew]="canSaveMore()"
   [isShared]="isForeignEditableActive()"
   (confirmed)="confirmSharedSave()"
-  (saveAsNew)="sharedSaveAsNew()"
   (cancelled)="cancelSharedSave()"
+/>
+
+<app-confirm-dialog
+  [open]="readOnlySaveConfirmOpen()"
+  title="Can't save changes to this view"
+  [message]="
+    'Saving changes to “' +
+    activeView().name +
+    '” isn’t available because this view is read-only. Do you want to save it as a new view instead?'
+  "
+  confirmLabel="Save as new"
+  [danger]="false"
+  (confirmed)="confirmReadOnlySaveAsNew()"
+  (cancelled)="cancelReadOnlySaveAsNew()"
 />
 
 <app-unsaved-changes-dialog
@@ -709,6 +904,7 @@
 
 <app-manage-views-drawer
   [open]="manageOpen()"
+  [initialTab]="manageInitialTab()"
   [myViews]="myViews()"
   [allViews]="allViews()"
   [currentUserId]="currentUser().id"
@@ -716,12 +912,13 @@
   [defaultViewId]="defaultViewId()"
   [canSaveMore]="canSaveMore()"
   [isNameTaken]="isNameTakenFn"
+  [favouriteViewIds]="favouriteViewIds()"
   (closed)="manageOpen.set(false)"
   (viewSelected)="onViewSelected($event)"
   (saveViewRequested)="onSaveViewRequested($event)"
   (renamed)="onRename($event)"
   (deleteRequested)="requestDelete($event)"
-  (pinToggled)="onTogglePinned($event)"
+  (favouriteToggled)="onToggleFavourite($event)"
   (setDefault)="onSetDefault($event)"
   (clearDefault)="onClearDefault()"
   (editabilityChanged)="onEditabilityChanged($event)"
@@ -735,6 +932,66 @@
   (confirmed)="confirmDelete()"
   (cancelled)="deleteTarget.set(null)"
 />
+
+<app-confirm-dialog
+  [open]="resetConfirmOpen()"
+  [title]="resetDialogTitle()"
+  [message]="resetDialogMessage()"
+  confirmLabel="Reset"
+  (confirmed)="confirmResetChanges()"
+  (cancelled)="cancelResetChanges()"
+/>
+
+@if (renameDialogOpen()) {
+  <div
+    class="fixed inset-0 z-[70] flex items-center justify-center bg-[color:var(--prism-overlay)] p-4"
+    role="presentation"
+    (click)="cancelToolbarRename()"
+  >
+    <div
+      class="w-full max-w-md rounded-prism-card bg-prism-surface p-4 shadow-prism-elevate"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="rename-view-title"
+      (click)="$event.stopPropagation()"
+    >
+      <h2 id="rename-view-title" class="text-prism-18 font-semibold text-prism-text">
+        Rename view
+      </h2>
+      <label class="mt-4 block text-prism-13 font-medium text-prism-text">
+        View name
+        <input
+          class="mt-1 w-full rounded-prism border border-prism-border-muted px-3 py-2 text-prism-14 outline-none focus:border-prism-primary focus:ring-2 focus:ring-prism-primary/30"
+          [class.border-prism-danger]="!!renameError()"
+          [value]="renameDraft()"
+          (input)="renameDraft.set(($any($event.target)).value); renameError.set(null)"
+          (keydown.enter)="confirmToolbarRename()"
+          autofocus
+        />
+      </label>
+      @if (renameError()) {
+        <p class="mt-2 text-prism-13 text-prism-danger">{{ renameError() }}</p>
+      }
+      <div class="mt-4 flex justify-end gap-2">
+        <button
+          type="button"
+          class="rounded-prism px-3 py-2 text-prism-14 hover:bg-prism-surface-hover"
+          (click)="cancelToolbarRename()"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="rounded-prism bg-prism-primary px-3 py-2 text-prism-14 font-semibold text-prism-text-inverse hover:bg-prism-primary-hover disabled:opacity-50"
+          [disabled]="!renameDraft().trim()"
+          (click)="confirmToolbarRename()"
+        >
+          Rename
+        </button>
+      </div>
+    </div>
+  </div>
+}
 
 <app-toast-host />
 

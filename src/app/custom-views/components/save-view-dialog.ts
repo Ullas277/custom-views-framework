@@ -21,7 +21,7 @@ import { Component, computed, effect, input, output, signal } from '@angular/cor
             Save as new view
           </h2>
           <p class="mt-1 text-prism-13 text-prism-text-secondary">
-            Suggested from your current filters. Edit the name before saving.
+            Enter a name for this view.
           </p>
 
           <label class="mt-4 block text-prism-13 font-medium text-prism-text">
@@ -30,6 +30,7 @@ import { Component, computed, effect, input, output, signal } from '@angular/cor
               class="mt-1 w-full rounded-prism border border-prism-border-muted px-3 py-2 text-prism-14 outline-none focus:border-prism-primary focus:ring-2 focus:ring-prism-primary/30"
               [class.border-prism-danger]="!!nameTakenError()"
               [value]="name()"
+              placeholder="View name"
               (input)="onInput($event)"
               (keydown.enter)="confirm()"
               autofocus
@@ -83,7 +84,6 @@ import { Component, computed, effect, input, output, signal } from '@angular/cor
 })
 export class SaveViewDialogComponent {
   readonly open = input(false);
-  readonly suggestedName = input('My view');
   readonly error = input<string | null>(null);
   readonly isNameTaken = input<(name: string) => boolean>(() => false);
   readonly suggestUniqueName = input<(name: string) => string>((name) => name);
@@ -92,7 +92,7 @@ export class SaveViewDialogComponent {
   readonly confirmed = output<string>();
   readonly cancelled = output<void>();
 
-  protected readonly name = signal('My view');
+  protected readonly name = signal('');
 
   protected readonly nameTakenError = computed(() => {
     const trimmed = this.name().trim();
@@ -116,7 +116,7 @@ export class SaveViewDialogComponent {
   constructor() {
     effect(() => {
       if (this.open()) {
-        this.name.set(this.suggestedName());
+        this.name.set('');
       }
     });
   }

@@ -18,11 +18,11 @@ import { Component, input, output } from '@angular/core';
           (click)="$event.stopPropagation()"
         >
           <h2 id="update-view-title" class="text-prism-18 font-semibold text-prism-text">
-            {{ isShared() ? 'Update shared view?' : 'Update existing view?' }}
+            {{ isShared() ? 'Save to original view?' : 'Update existing view?' }}
           </h2>
           <p class="mt-2 text-prism-14 text-prism-text-secondary">
             @if (isShared()) {
-              Saving will change
+              Saving will overwrite
               <span class="font-semibold text-prism-text">“{{ viewName() }}”</span>
               for everyone. Created by {{ createdBy() }}.
             } @else {
@@ -41,20 +41,12 @@ import { Component, input, output } from '@angular/core';
             </button>
             <button
               type="button"
-              class="rounded-prism border border-prism-border px-3 py-2 text-prism-14 hover:bg-prism-surface-hover disabled:opacity-50"
-              [disabled]="!canSaveAsNew()"
-              (click)="saveAsNew.emit()"
-            >
-              Save as new view
-            </button>
-            <button
-              type="button"
               class="rounded-prism px-3 py-2 text-prism-14 font-semibold text-white hover:opacity-90"
               [class.bg-prism-danger]="isShared()"
               [class.bg-prism-primary]="!isShared()"
               (click)="confirmed.emit()"
             >
-              {{ isShared() ? 'Update shared view' : 'Update view' }}
+              {{ isShared() ? 'Save to original' : 'Update view' }}
             </button>
           </div>
         </div>
@@ -66,12 +58,10 @@ export class SharedSaveConfirmDialogComponent {
   readonly open = input(false);
   readonly viewName = input('');
   readonly createdBy = input('');
-  readonly canSaveAsNew = input(true);
   /** When true, warn that the update affects other users. */
   readonly isShared = input(false);
 
   readonly confirmed = output<void>();
-  readonly saveAsNew = output<void>();
   readonly cancelled = output<void>();
 
   protected onBackdrop(event: MouseEvent): void {

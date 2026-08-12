@@ -31,7 +31,9 @@ import { Component, input, output } from '@angular/core';
             </button>
             <button
               type="button"
-              class="rounded-prism bg-prism-danger px-3 py-2 text-prism-14 font-semibold text-white hover:opacity-90"
+              class="rounded-prism px-3 py-2 text-prism-14 font-semibold text-white hover:opacity-90"
+              [class.bg-prism-danger]="danger()"
+              [class.bg-prism-primary]="!danger()"
               (click)="confirmed.emit()"
             >
               {{ confirmLabel() }}
@@ -47,6 +49,7 @@ export class ConfirmDialogComponent {
   readonly title = input('Confirm');
   readonly message = input('');
   readonly confirmLabel = input('Delete');
+  readonly danger = input(true);
 
   readonly confirmed = output<void>();
   readonly cancelled = output<void>();

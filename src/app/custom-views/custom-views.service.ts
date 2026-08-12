@@ -6,6 +6,7 @@ import {
   GridViewsCatalog,
   GridViewsStore,
   LOCATIONS_GRID_ID,
+  MAX_RECENT_VIEWS,
   MAX_VIEWS_PER_GRID,
   SavedView,
   cloneGridState,
@@ -26,6 +27,10 @@ export interface CustomViewsOptions {
   userDisplayName?: string;
   gridId: string;
   storage?: ViewsStorageAdapter;
+}
+
+function sortViewsByCreatedAt(views: SavedView[]): SavedView[] {
+  return [...views].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 export interface SwitchUserInput {
@@ -168,24 +173,20 @@ export class CustomViewsService {
   readonly activeViewId = this.activeViewIdSignal.asReadonly();
   readonly workingState = this.workingStateSignal.asReadonly();
 
-  /** Exxat View + current user's owned views (compact switcher list). */
+  /** Exxat original view + current user's owned views (compact switcher list). */
   readonly myViews = computed(() => {
     const store = this.storeSignal();
     const views = store?.views ?? [];
-    const pinnedIds = new Set(store?.pinnedViewIds ?? []);
+    const favouriteIds = new Set(store?.favouriteViewIds ?? []);
     const systemViews = views
       .filter((view) => view.isSystem)
-      .map((view) => this.withPinPreference(view, pinnedIds));
-    const personalViews = views
-      .filter((view) => !view.isSystem)
-      .map((view) => this.withPinPreference(view, pinnedIds));
-    const pinnedPersonalViews = personalViews.filter((view) => view.isPinned);
-    const unpinnedPersonalViews = personalViews.filter((view) => !view.isPinned);
-    return [
-      ...pinnedPersonalViews,
-      ...systemViews,
-      ...unpinnedPersonalViews,
-    ];
+      .map((view) => this.withFavouritePreference(view, favouriteIds));
+    const personalViews = sortViewsByCreatedAt(
+      views
+        .filter((view) => !view.isSystem)
+        .map((view) => this.withFavouritePreference(view, favouriteIds)),
+    );
+    return [...systemViews, ...personalViews];
   });
 
   /**
@@ -194,10 +195,33 @@ export class CustomViewsService {
    */
   readonly views = computed(() => this.myViews());
 
+  /** Up to 5 most recently applied views (newest first). */
+  readonly recentViews = computed(() => {
+    const ids = this.storeSignal()?.recentViewIds ?? [];
+    const byId = new Map(this.allViews().map((view) => [view.id, view]));
+    const recent: SavedView[] = [];
+    for (const id of ids) {
+      const view = byId.get(id);
+      if (view) recent.push(view);
+      if (recent.length >= MAX_RECENT_VIEWS) break;
+    }
+    if (recent.length > 0) return recent;
+    const fallback = this.activeView();
+    return fallback ? [fallback] : [];
+  });
+
   /** Owned personal views only (excludes Exxat). */
   readonly personalViews = computed(() =>
     this.myViews().filter((view) => !view.isSystem),
   );
+
+  /** Favourited views from myViews + allViews (unique), ordered by creation date. */
+  readonly favouriteViews = computed(() => {
+    const ids = new Set(this.storeSignal()?.favouriteViewIds ?? []);
+    return sortViewsByCreatedAt(
+      this.allViews().filter((view) => ids.has(view.id) || view.isFavourite),
+    );
+  });
 
   /**
    * Exxat + catalog of all users' personal views, with the current user's
@@ -205,15 +229,13 @@ export class CustomViewsService {
    */
   readonly allViews = computed(() => {
     const store = this.storeSignal();
-    const pinnedIds = new Set(store?.pinnedViewIds ?? []);
+    const favouriteIds = new Set(store?.favouriteViewIds ?? []);
     const mine = store?.views ?? [];
     const system =
       mine.find((view) => view.isSystem) ?? createExxatDefaultView(this.gridId);
     const owned = mine
       .filter((view) => !view.isSystem)
-      .map((view) => this.withPinPreference(view, pinnedIds));
-    const pinnedOwned = owned.filter((view) => view.isPinned);
-    const unpinnedOwned = owned.filter((view) => !view.isPinned);
+      .map((view) => this.withFavouritePreference(view, favouriteIds));
     const ownedIds = new Set(owned.map((view) => view.id));
     const foreign = (this.catalogSignal()?.views ?? [])
       .filter(
@@ -222,12 +244,12 @@ export class CustomViewsService {
           view.id !== EXXAT_DEFAULT_VIEW_ID &&
           !ownedIds.has(view.id),
       )
-      .map((view) => ({ ...view, isPinned: false }));
+      .map((view) =>
+        this.withFavouritePreference({ ...view, isPinned: false }, favouriteIds),
+      );
     return [
-      ...pinnedOwned,
-      this.withPinPreference(system, pinnedIds),
-      ...unpinnedOwned,
-      ...foreign,
+      this.withFavouritePreference(system, favouriteIds),
+      ...sortViewsByCreatedAt([...owned, ...foreign]),
     ];
   });
 
@@ -312,6 +334,7 @@ export class CustomViewsService {
       this.findView(EXXAT_DEFAULT_VIEW_ID, store, syncedCatalog)!;
     this.activeViewIdSignal.set(active.id);
     this.workingStateSignal.set(cloneGridState(active.state));
+    this.rememberRecentView(active.id);
   }
 
   private normalizeStore(loaded: GridViewsStore | null): GridViewsStore {
@@ -323,15 +346,17 @@ export class CustomViewsService {
         userId: this.userId,
         defaultViewId: null,
         views: [system],
-        pinnedViewIds: [],
+        favouriteViewIds: [],
+        recentViewIds: [EXXAT_DEFAULT_VIEW_ID],
       };
     }
 
-    const pinnedViewIds = [
+    const favouriteViewIds = [
       ...new Set([
+        ...(loaded.favouriteViewIds ?? []),
         ...(loaded.pinnedViewIds ?? []),
         ...loaded.views
-          .filter((view) => view.isPinned)
+          .filter((view) => view.isFavourite || view.isPinned)
           .map((view) => view.id),
       ]),
     ];
@@ -339,11 +364,12 @@ export class CustomViewsService {
     if (
       loaded.views.some(
         (view) =>
-          (view.id === EXXAT_DEFAULT_VIEW_ID || view.isSystem) && view.isPinned,
+          (view.id === EXXAT_DEFAULT_VIEW_ID || view.isSystem) &&
+          (view.isFavourite || view.isPinned),
       ) &&
-      !pinnedViewIds.includes(EXXAT_DEFAULT_VIEW_ID)
+      !favouriteViewIds.includes(EXXAT_DEFAULT_VIEW_ID)
     ) {
-      pinnedViewIds.push(EXXAT_DEFAULT_VIEW_ID);
+      favouriteViewIds.push(EXXAT_DEFAULT_VIEW_ID);
     }
 
     const personal = loaded.views
@@ -360,6 +386,20 @@ export class CustomViewsService {
       defaultViewId = null;
     }
 
+    const knownIds = new Set<string>([
+      EXXAT_DEFAULT_VIEW_ID,
+      ...personal.map((view) => view.id),
+      ...(loaded.recentViewIds ?? []),
+    ]);
+    let recentViewIds = [
+      ...new Set(
+        (loaded.recentViewIds ?? []).filter((id) => knownIds.has(id)),
+      ),
+    ].slice(0, MAX_RECENT_VIEWS);
+    if (recentViewIds.length === 0) {
+      recentViewIds = [defaultViewId ?? EXXAT_DEFAULT_VIEW_ID];
+    }
+
     return {
       version: 1,
       gridId: this.gridId,
@@ -368,14 +408,20 @@ export class CustomViewsService {
       views: [
         {
           ...system,
-          isPinned: pinnedViewIds.includes(EXXAT_DEFAULT_VIEW_ID),
+          isFavourite: favouriteViewIds.includes(EXXAT_DEFAULT_VIEW_ID),
+          isPinned: false,
         },
         ...personal.map((view) => ({
           ...view,
-          isPinned: pinnedViewIds.includes(view.id) || Boolean(view.isPinned),
+          isFavourite:
+            favouriteViewIds.includes(view.id) ||
+            Boolean(view.isFavourite) ||
+            Boolean(view.isPinned),
+          isPinned: false,
         })),
       ],
-      pinnedViewIds,
+      favouriteViewIds,
+      recentViewIds,
     };
   }
 
@@ -395,6 +441,7 @@ export class CustomViewsService {
       return { version: 1, gridId: this.gridId, views: mockViews };
     }
 
+    const mockById = new Map(mockViews.map((view) => [view.id, view]));
     const persistedViews = loaded.views
       .filter(
         (view) =>
@@ -407,10 +454,12 @@ export class CustomViewsService {
           ownerId?: string;
           isEditable?: boolean;
         };
+        const mock = mockById.get(view.id);
         return {
           ...view,
           ownerId: legacy.ownerId ?? view.createdBy ?? 'unknown',
-          isEditable: legacy.isEditable ?? false,
+          // Keep mock seed editability in sync for demo shared views.
+          isEditable: mock?.isEditable ?? legacy.isEditable ?? false,
           isPinned: false,
         };
       });
@@ -449,10 +498,13 @@ export class CustomViewsService {
     };
   }
 
-  private withPinPreference(view: SavedView, pinnedIds: Set<string>): SavedView {
-    const isPinned = pinnedIds.has(view.id) || Boolean(view.isPinned);
-    if (view.isPinned === isPinned) return view;
-    return { ...view, isPinned };
+  private withFavouritePreference(
+    view: SavedView,
+    favouriteIds: Set<string>,
+  ): SavedView {
+    const isFavourite = favouriteIds.has(view.id) || Boolean(view.isFavourite);
+    if (view.isFavourite === isFavourite && !view.isPinned) return view;
+    return { ...view, isFavourite, isPinned: false };
   }
 
   private findView(
@@ -462,10 +514,15 @@ export class CustomViewsService {
   ): SavedView | undefined {
     const fromStore = store?.views.find((view) => view.id === viewId);
     if (fromStore) {
-      const pinnedIds = new Set(store?.pinnedViewIds ?? []);
-      return this.withPinPreference(fromStore, pinnedIds);
+      const favouriteIds = new Set(store?.favouriteViewIds ?? []);
+      return this.withFavouritePreference(fromStore, favouriteIds);
     }
-    return catalog?.views.find((view) => view.id === viewId);
+    const fromCatalog = catalog?.views.find((view) => view.id === viewId);
+    if (fromCatalog) {
+      const favouriteIds = new Set(store?.favouriteViewIds ?? []);
+      return this.withFavouritePreference(fromCatalog, favouriteIds);
+    }
+    return undefined;
   }
 
   private persistStore(store: GridViewsStore): void {
@@ -500,14 +557,6 @@ export class CustomViewsService {
     });
   }
 
-  private assertCanMutateWorkingState(): void {
-    if (this.activeViewReadOnly()) {
-      throw new Error(
-        'This shared view is read-only. Save as New to keep your changes.',
-      );
-    }
-  }
-
   private assertOwnsView(view: SavedView, action: string): void {
     if (view.isSystem || view.ownerId !== this.userId) {
       throw new Error(`Only the owner can ${action} this view.`);
@@ -519,7 +568,6 @@ export class CustomViewsService {
   }
 
   patchWorkingState(patch: Partial<GridViewState>): void {
-    this.assertCanMutateWorkingState();
     const current = this.workingStateSignal()!;
     this.workingStateSignal.set({
       ...current,
@@ -531,7 +579,6 @@ export class CustomViewsService {
   }
 
   setWorkingState(state: GridViewState): void {
-    this.assertCanMutateWorkingState();
     this.workingStateSignal.set(cloneGridState(state));
   }
 
@@ -544,7 +591,24 @@ export class CustomViewsService {
     const result = sanitizeViewState(view.state);
     this.activeViewIdSignal.set(view.id);
     this.workingStateSignal.set(cloneGridState(result.state));
+    this.rememberRecentView(view.id);
     return result;
+  }
+
+  private rememberRecentView(viewId: string): void {
+    const store = this.storeSignal();
+    if (!store) return;
+    const recentViewIds = [
+      viewId,
+      ...(store.recentViewIds ?? []).filter((id) => id !== viewId),
+    ].slice(0, MAX_RECENT_VIEWS);
+    if (
+      recentViewIds.length === (store.recentViewIds ?? []).length &&
+      recentViewIds.every((id, index) => id === store.recentViewIds?.[index])
+    ) {
+      return;
+    }
+    this.persistStore({ ...store, recentViewIds });
   }
 
   discardChanges(): void {
@@ -555,7 +619,7 @@ export class CustomViewsService {
   saveChanges(): SavedView {
     const active = this.activeView();
     if (active.isSystem) {
-      throw new Error('Cannot update the Exxat View.');
+      throw new Error('Cannot update the Exxat original view.');
     }
     if (!this.canSaveChangesToActive()) {
       throw new Error('Only the owner can save changes to this view.');
@@ -602,6 +666,7 @@ export class CustomViewsService {
       view.id === updated.id
         ? {
             ...view,
+            name: updated.name,
             state: cloneGridState(updated.state),
             updatedAt: updated.updatedAt,
             isEditable: updated.isEditable,
@@ -642,6 +707,7 @@ export class CustomViewsService {
     this.persistStore({ ...store, views: [...store.views, view] });
     this.upsertCatalogView(view);
     this.activeViewIdSignal.set(view.id);
+    this.rememberRecentView(view.id);
     return view;
   }
 
@@ -651,7 +717,7 @@ export class CustomViewsService {
       throw new Error('View name is required.');
     }
     if (viewId === EXXAT_DEFAULT_VIEW_ID) {
-      throw new Error('Cannot rename the Exxat View.');
+      throw new Error('Cannot rename the Exxat original view.');
     }
     if (this.isNameTaken(trimmed, viewId)) {
       throw new Error('A view with this name already exists.');
@@ -659,25 +725,40 @@ export class CustomViewsService {
 
     const store = this.storeSignal()!;
     const existing = store.views.find((view) => view.id === viewId);
-    if (!existing) {
+    if (existing) {
+      this.assertOwnsView(existing, 'rename');
+      const views = store.views.map((view) =>
+        view.id === viewId
+          ? { ...view, name: trimmed, updatedAt: new Date().toISOString() }
+          : view,
+      );
+      const updated = views.find((view) => view.id === viewId)!;
+      this.persistStore({ ...store, views });
+      this.upsertCatalogView(updated);
+      return updated;
+    }
+
+    const foreign = this.catalogSignal()?.views.find((view) => view.id === viewId);
+    if (!foreign) {
+      throw new Error('View not found.');
+    }
+    if (!foreign.isEditable) {
       throw new Error('Only the owner can rename this view.');
     }
-    this.assertOwnsView(existing, 'rename');
 
-    const views = store.views.map((view) =>
-      view.id === viewId
-        ? { ...view, name: trimmed, updatedAt: new Date().toISOString() }
-        : view,
-    );
-    const updated = views.find((view) => view.id === viewId)!;
-    this.persistStore({ ...store, views });
+    const updated: SavedView = {
+      ...foreign,
+      name: trimmed,
+      updatedAt: new Date().toISOString(),
+    };
     this.upsertCatalogView(updated);
+    this.patchOwnerStoreView(updated);
     return updated;
   }
 
   setEditable(viewId: string, isEditable: boolean): SavedView {
     if (viewId === EXXAT_DEFAULT_VIEW_ID) {
-      throw new Error('Cannot change editability of the Exxat View.');
+      throw new Error('Cannot change editability of the Exxat original view.');
     }
 
     const store = this.storeSignal()!;
@@ -702,77 +783,92 @@ export class CustomViewsService {
     return updated;
   }
 
-  togglePinned(viewId: string): SavedView {
+  toggleFavourite(viewId: string): SavedView {
     const store = this.storeSignal()!;
-    const ownedOrSystem = store.views.find((item) => item.id === viewId);
-
-    if (!ownedOrSystem) {
-      const foreign = this.catalogSignal()?.views.find(
-        (item) => item.id === viewId,
-      );
-      if (foreign) {
-        throw new Error('Foreign views cannot be pinned.');
-      }
+    const view = this.findView(viewId);
+    if (!view) {
       throw new Error('View not found.');
     }
 
-    const pinnedViewIds = new Set(store.pinnedViewIds ?? []);
-    const currentlyPinned =
-      pinnedViewIds.has(viewId) || Boolean(ownedOrSystem.isPinned);
-    if (currentlyPinned) {
-      pinnedViewIds.delete(viewId);
+    const favouriteViewIds = new Set(store.favouriteViewIds ?? []);
+    const currentlyFavourite =
+      favouriteViewIds.has(viewId) || Boolean(view.isFavourite);
+    if (currentlyFavourite) {
+      favouriteViewIds.delete(viewId);
     } else {
-      pinnedViewIds.add(viewId);
+      favouriteViewIds.add(viewId);
     }
-    const nextPinned = [...pinnedViewIds];
+    const nextFavourites = [...favouriteViewIds];
     const now = new Date().toISOString();
 
     const views = store.views.map((item) => ({
       ...item,
-      isPinned: nextPinned.includes(item.id),
+      isFavourite: nextFavourites.includes(item.id),
+      isPinned: false,
       updatedAt:
         item.id === viewId && !item.isSystem ? now : item.updatedAt,
     }));
 
-    this.persistStore({ ...store, views, pinnedViewIds: nextPinned });
+    // Keep favourites for foreign views even when not in personal store.
+    this.persistStore({
+      ...store,
+      views,
+      favouriteViewIds: nextFavourites,
+      pinnedViewIds: undefined,
+    });
 
-    const updated = views.find((item) => item.id === viewId)!;
-    if (!updated.isSystem) {
-      this.upsertCatalogView(updated);
-    }
-    return updated;
+    return this.withFavouritePreference(view, new Set(nextFavourites));
+  }
+
+  /** @deprecated Use toggleFavourite */
+  togglePinned(viewId: string): SavedView {
+    return this.toggleFavourite(viewId);
   }
 
   deleteView(viewId: string): { revertedToDefault: boolean } {
     if (viewId === EXXAT_DEFAULT_VIEW_ID) {
-      throw new Error('Cannot delete the Exxat View.');
+      throw new Error('Cannot delete the Exxat original view.');
     }
 
     const store = this.storeSignal()!;
     const existing = store.views.find((view) => view.id === viewId);
-    if (!existing) {
-      throw new Error('Only the owner can delete this view.');
+    const foreign = !existing
+      ? this.catalogSignal()?.views.find((view) => view.id === viewId)
+      : undefined;
+
+    if (existing?.isSystem) {
+      throw new Error('Cannot delete the Exxat original view.');
     }
-    if (existing.isSystem) {
-      throw new Error('Cannot delete the Exxat View.');
+
+    if (existing) {
+      this.assertOwnsView(existing, 'delete');
+    } else if (!foreign) {
+      throw new Error('View not found.');
     }
-    this.assertOwnsView(existing, 'delete');
 
     const wasDefault = store.defaultViewId === viewId;
     const wasActive = this.activeViewIdSignal() === viewId;
     const views = store.views.filter((view) => view.id !== viewId);
-    const pinnedViewIds = (store.pinnedViewIds ?? []).filter(
+    const favouriteViewIds = (store.favouriteViewIds ?? []).filter(
+      (id) => id !== viewId,
+    );
+    const recentViewIds = (store.recentViewIds ?? []).filter(
       (id) => id !== viewId,
     );
 
-    // Deleting the personal default clears it so Exxat View becomes default.
     this.persistStore({
       ...store,
       views,
-      pinnedViewIds,
+      favouriteViewIds,
+      recentViewIds,
       defaultViewId: wasDefault ? null : store.defaultViewId,
     });
     this.removeCatalogView(viewId);
+
+    // If deleting someone else's view, also remove from their personal store.
+    if (foreign && foreign.ownerId !== this.userId) {
+      this.removeFromOwnerStore(foreign.ownerId, viewId);
+    }
 
     if (wasActive || wasDefault) {
       this.applyView(EXXAT_DEFAULT_VIEW_ID);
@@ -782,21 +878,31 @@ export class CustomViewsService {
     return { revertedToDefault: false };
   }
 
+  private removeFromOwnerStore(ownerId: string, viewId: string): void {
+    const ownerKey = viewsStorageKey(ownerId, this.gridId);
+    const loaded = this.storage.load(ownerKey) as GridViewsStore | null;
+    if (!loaded || loaded.version !== 1) return;
+    if (!loaded.views.some((view) => view.id === viewId)) return;
+    this.storage.save(ownerKey, {
+      ...loaded,
+      views: loaded.views.filter((view) => view.id !== viewId),
+      favouriteViewIds: (loaded.favouriteViewIds ?? loaded.pinnedViewIds ?? []).filter(
+        (id) => id !== viewId,
+      ),
+      defaultViewId:
+        loaded.defaultViewId === viewId ? null : loaded.defaultViewId,
+    });
+  }
+
   setDefault(viewId: string | null): void {
     const store = this.storeSignal()!;
     if (viewId && viewId !== EXXAT_DEFAULT_VIEW_ID) {
       const owned = store.views.find((view) => view.id === viewId);
-      if (owned && !owned.isSystem) {
-        if (owned.ownerId !== this.userId) {
-          throw new Error('Foreign views cannot be set as default.');
-        }
-      } else {
-        const foreign = this.catalogSignal()?.views.find(
-          (view) => view.id === viewId,
-        );
-        if (foreign) {
-          throw new Error('Foreign views cannot be set as default.');
-        }
+      const foreign = this.catalogSignal()?.views.find(
+        (view) => view.id === viewId,
+      );
+      const target = owned ?? foreign;
+      if (!target || target.isSystem) {
         throw new Error('View not found.');
       }
     }
@@ -813,7 +919,7 @@ export class CustomViewsService {
 
   isNameTaken(name: string, excludingId?: string): boolean {
     const normalized = name.trim().toLowerCase();
-    return this.myViews().some(
+    return this.allViews().some(
       (view) =>
         view.id !== excludingId &&
         view.name.trim().toLowerCase() === normalized,

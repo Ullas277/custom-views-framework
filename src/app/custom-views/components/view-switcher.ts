@@ -8,40 +8,45 @@ import { SavedView } from '../models';
     <div class="relative">
       <button
         type="button"
-        class="inline-flex h-8 items-center gap-2 rounded-prism border border-prism-border bg-prism-surface px-2.5 text-prism-14 hover:bg-prism-surface-hover"
+        class="inline-flex h-8 w-[240px] items-center justify-start gap-2 rounded-prism border border-prism-border bg-prism-surface px-2.5 text-left text-prism-14 hover:bg-prism-surface-hover"
         [attr.aria-expanded]="open()"
         aria-haspopup="listbox"
         (click)="toggle()"
       >
-        @if (isModified()) {
-          <span class="max-w-[180px] truncate font-medium text-prism-text-disabled">
-            Unsaved view
+        <span class="min-w-0 flex-1 truncate text-left font-medium">
+          {{ isModified() ? 'Unsaved view' : activeView().name }}
+        </span>
+        @if (isDefault() && !isModified()) {
+          <span
+            class="shrink-0 rounded-full bg-prism-primary-muted px-1.5 py-0.5 text-prism-13 font-semibold text-prism-primary"
+            title="Default view"
+          >
+            Default
           </span>
-        } @else {
-          <span class="max-w-[180px] truncate font-medium">{{ activeView().name }}</span>
-          @if (isDefault()) {
-            <span
-              class="rounded-full bg-prism-primary-muted px-1.5 py-0.5 text-prism-13 font-semibold text-prism-primary"
-              title="Default view"
-            >
-              Default
-            </span>
-          }
         }
-        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="m6 9 6 6 6-6" />
         </svg>
       </button>
 
       @if (open()) {
         <div
-          class="absolute left-0 top-full z-40 mt-1 w-72 rounded-prism-card border border-prism-border bg-prism-surface py-1 shadow-prism-elevate"
+          class="absolute left-0 top-full z-40 mt-1 w-[240px] rounded-prism-card border border-prism-border bg-prism-surface py-1 shadow-prism-elevate"
           role="listbox"
-          aria-label="Saved views"
+          aria-label="Recent views"
         >
-          <p class="px-3 py-1.5 text-prism-13 font-semibold uppercase tracking-wide text-prism-text-secondary">
-            Views
-          </p>
+          <div class="flex items-center justify-between gap-2 px-3 py-1.5">
+            <p class="text-prism-13 font-semibold uppercase tracking-wide text-prism-text-secondary">
+              Recent views
+            </p>
+            <button
+              type="button"
+              class="shrink-0 text-prism-13 font-semibold text-prism-primary hover:underline"
+              (click)="createView.emit(); open.set(false)"
+            >
+              + create view
+            </button>
+          </div>
           @for (view of views(); track view.id) {
             <button
               type="button"
@@ -83,6 +88,7 @@ import { SavedView } from '../models';
 export class ViewSwitcherComponent {
   private readonly host = inject(ElementRef<HTMLElement>);
 
+  /** Recent views to list (max 5). */
   readonly views = input.required<SavedView[]>();
   readonly activeView = input.required<SavedView>();
   readonly defaultViewId = input<string | null>(null);
@@ -91,6 +97,7 @@ export class ViewSwitcherComponent {
 
   readonly viewSelected = output<string>();
   readonly manage = output<void>();
+  readonly createView = output<void>();
 
   protected readonly open = signal(false);
 

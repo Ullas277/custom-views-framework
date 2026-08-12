@@ -352,10 +352,11 @@ run('foreign editable allows patch and saveChanges; non-editable rejects mutatio
   const saved = service.saveChanges();
   assert.equal(saved.state.searchTerm, 'bob-edit');
   assert.equal(service.isModified(), false);
-  assert.throws(() => service.renameView(shared.id, 'Nope'), /Only the owner/);
-  assert.throws(() => service.deleteView(shared.id), /Only the owner/);
+  const renamed = service.renameView(shared.id, 'Shared Renamed');
+  assert.equal(renamed.name, 'Shared Renamed');
+  service.setDefault(shared.id);
+  assert.equal(service.defaultViewId(), shared.id);
   assert.throws(() => service.setEditable(shared.id, false), /Only the owner/);
-  assert.throws(() => service.setDefault(shared.id), /Foreign views cannot/);
 
   const catalog = storage.load(viewsCatalogKey('locations')) as {
     views: Array<{ id: string; state: { searchTerm: string } }>;
@@ -379,11 +380,15 @@ run('foreign editable allows patch and saveChanges; non-editable rejects mutatio
   assert.equal(service.activeViewReadOnly(), true);
   assert.equal(service.canEditActiveView(), false);
   assert.equal(service.canSaveChangesToActive(), false);
-  assert.throws(() => service.patchWorkingState({ searchTerm: 'x' }), /read-only/);
-  assert.throws(
-    () => service.setWorkingState(createExxatDefaultState()),
-    /read-only/,
-  );
+  assert.throws(() => service.renameView(shared.id, 'Nope'), /Only the owner/);
+  // Read-only foreign views can still explore filters/columns in working state.
+  service.patchWorkingState({ searchTerm: 'explore-ro' });
+  assert.equal(service.isModified(), true);
+  assert.equal(service.workingState()?.searchTerm, 'explore-ro');
+  service.setWorkingState(createExxatDefaultState());
+  assert.equal(service.isModified(), true);
+  service.discardChanges();
+  assert.equal(service.isModified(), false);
 });
 
 run('saveAsNew forks foreign working state into owned non-editable view', () => {
@@ -476,7 +481,7 @@ run('applyView replaces dirty working state without guard at service layer', () 
   assert.equal(service.workingState()?.searchTerm, '');
 });
 
-run('Exxat pin preference persists per user across switchUser', () => {
+run('Exxat favourite preference persists per user across switchUser', () => {
   const storage = new MemoryViewsAdapter();
   const service = createCustomViewsService({
     gridId: 'locations',
@@ -485,35 +490,35 @@ run('Exxat pin preference persists per user across switchUser', () => {
     storage,
   });
 
-  const pinned = service.togglePinned(EXXAT_DEFAULT_VIEW_ID);
-  assert.equal(pinned.isPinned, true);
+  const favourited = service.toggleFavourite(EXXAT_DEFAULT_VIEW_ID);
+  assert.equal(favourited.isFavourite, true);
   assert.equal(
-    service.myViews().find((view) => view.id === EXXAT_DEFAULT_VIEW_ID)?.isPinned,
+    service.myViews().find((view) => view.id === EXXAT_DEFAULT_VIEW_ID)?.isFavourite,
     true,
   );
 
   service.switchUser({ id: 'bob', name: 'Bob' });
   assert.equal(
-    service.myViews().find((view) => view.id === EXXAT_DEFAULT_VIEW_ID)?.isPinned,
+    service.myViews().find((view) => view.id === EXXAT_DEFAULT_VIEW_ID)?.isFavourite,
     false,
   );
 
   service.switchUser({ id: 'alice', name: 'Alice' });
   assert.equal(
-    service.myViews().find((view) => view.id === EXXAT_DEFAULT_VIEW_ID)?.isPinned,
+    service.myViews().find((view) => view.id === EXXAT_DEFAULT_VIEW_ID)?.isFavourite,
     true,
   );
 
   service.patchWorkingState({ searchTerm: 'own' });
-  const owned = service.saveAsNew('Pinned Own');
-  service.togglePinned(owned.id);
+  const owned = service.saveAsNew('Favourite Own');
+  service.toggleFavourite(owned.id);
   assert.equal(
-    service.myViews().find((view) => view.id === owned.id)?.isPinned,
+    service.myViews().find((view) => view.id === owned.id)?.isFavourite,
     true,
   );
 });
 
-run('foreign views are not pinnable; owned pin still works', () => {
+run('foreign views can be favourited; delete foreign removes from catalog', () => {
   const storage = new MemoryViewsAdapter();
   const service = createCustomViewsService({
     gridId: 'locations',
@@ -522,10 +527,24 @@ run('foreign views are not pinnable; owned pin still works', () => {
     storage,
   });
   service.patchWorkingState({ searchTerm: 'a' });
-  const aliceView = service.saveAsNew('Alice Pin Target');
+  const aliceView = service.saveAsNew('Alice Fav Target');
 
   service.switchUser({ id: 'bob', name: 'Bob' });
-  assert.throws(() => service.togglePinned(aliceView.id), /Foreign views cannot/);
+  const fav = service.toggleFavourite(aliceView.id);
+  assert.equal(fav.isFavourite, true);
+  assert.ok(service.favouriteViews().some((view) => view.id === aliceView.id));
+
+  service.deleteView(aliceView.id);
+  assert.equal(
+    service.allViews().some((view) => view.id === aliceView.id),
+    false,
+  );
+
+  service.switchUser({ id: 'alice', name: 'Alice' });
+  assert.equal(
+    service.myViews().some((view) => view.id === aliceView.id),
+    false,
+  );
 });
 
 run('MAX 10 counts owned personal views only', () => {
@@ -601,7 +620,32 @@ run('persisted store shape includes migrated ownership fields', () => {
   assert.ok(saved);
   assert.equal(saved!.ownerId, 'shape-user');
   assert.equal(saved!.isEditable, false);
-  assert.ok(Array.isArray(stored.pinnedViewIds));
+  assert.ok(Array.isArray(stored.favouriteViewIds));
+  assert.ok(Array.isArray(stored.recentViewIds));
+  assert.equal(stored.recentViewIds![0], view.id);
+});
+
+run('recentViews tracks apply order and caps at 5', () => {
+  const storage = new MemoryViewsAdapter();
+  const service = createCustomViewsService({
+    gridId: 'locations',
+    userId: 'recent-user',
+    userDisplayName: 'Recent',
+    storage,
+  });
+
+  const ids: string[] = [];
+  for (let i = 0; i < 6; i += 1) {
+    service.patchWorkingState({ searchTerm: `r-${i}` });
+    ids.push(service.saveAsNew(`Recent ${i}`).id);
+  }
+
+  const recentIds = service.recentViews().map((view) => view.id);
+  assert.equal(recentIds.length, 5);
+  assert.deepEqual(recentIds, ids.slice().reverse().slice(0, 5));
+
+  service.applyView(ids[0]);
+  assert.equal(service.recentViews()[0]?.id, ids[0]);
 });
 
 console.log('\nAll custom views tests passed.');
