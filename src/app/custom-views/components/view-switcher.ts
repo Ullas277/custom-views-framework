@@ -14,9 +14,9 @@ import { SavedView } from '../models';
         (click)="toggle()"
       >
         <span class="min-w-0 flex-1 truncate text-left font-medium">
-          {{ isModified() ? 'Unsaved view' : activeView().name }}
+          {{ activeView().name }}
         </span>
-        @if (isDefault() && !isModified()) {
+        @if (isDefault()) {
           <span
             class="shrink-0 rounded-full bg-prism-primary-muted px-1.5 py-0.5 text-prism-13 font-semibold text-prism-primary"
             title="Default view"
@@ -51,9 +51,9 @@ import { SavedView } from '../models';
             <button
               type="button"
               class="mx-1 flex w-[calc(100%-0.5rem)] min-w-0 items-center gap-2 rounded-prism px-2 py-1.5 text-left text-prism-14 hover:bg-prism-surface-hover"
-              [class.bg-prism-primary-muted]="view.id === activeView().id && !isModified()"
+              [class.bg-prism-primary-muted]="view.id === activeView().id"
               role="option"
-              [attr.aria-selected]="view.id === activeView().id && !isModified()"
+              [attr.aria-selected]="view.id === activeView().id"
               (click)="select(view.id)"
             >
               <span class="truncate">{{ view.name }}</span>
@@ -77,7 +77,7 @@ import { SavedView } from '../models';
           </button>
           @if (!defaultViewId()) {
             <p class="px-3 py-1.5 text-prism-13 text-prism-text-secondary">
-              Tip: save your filters as a view, then set it as default.
+              Tip: Apply filters, sequence your columns and save it as a view, then set it as default.
             </p>
           }
         </div>
@@ -93,7 +93,6 @@ export class ViewSwitcherComponent {
   readonly activeView = input.required<SavedView>();
   readonly defaultViewId = input<string | null>(null);
   readonly isDefault = input(false);
-  readonly isModified = input(false);
 
   readonly viewSelected = output<string>();
   readonly manage = output<void>();

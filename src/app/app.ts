@@ -109,14 +109,10 @@ export class App {
   protected readonly dragColumnId = signal<string | null>(null);
   protected readonly saveDialogOpen = signal(false);
   protected readonly manageOpen = signal(false);
-  protected readonly manageInitialTab = signal<'my' | 'favourites' | 'all'>('my');
+  protected readonly manageInitialTab = signal<'recent' | 'my' | 'favourites' | 'all'>('recent');
   protected readonly saveError = signal<string | null>(null);
   protected readonly deleteTarget = signal<SavedView | null>(null);
   protected readonly userMenuOpen = signal(false);
-  protected readonly viewOptionsOpen = signal(false);
-  protected readonly renameDialogOpen = signal(false);
-  protected readonly renameDraft = signal('');
-  protected readonly renameError = signal<string | null>(null);
   protected readonly unsavedLeaveOpen = signal(false);
   protected readonly sharedSaveConfirmOpen = signal(false);
   protected readonly resetConfirmOpen = signal(false);
@@ -221,11 +217,6 @@ export class App {
   protected readonly isActiveDefault = computed(() =>
     this.viewsService.isDefault(this.activeViewId()),
   );
-
-  protected readonly isActiveFavourite = computed(() => {
-    const active = this.activeView();
-    return this.favouriteViews().some((view) => view.id === active.id) || Boolean(active.isFavourite);
-  });
 
   protected readonly activeFilterCount = computed(
     () => Object.keys(this.workingState()?.filters ?? {}).length,
@@ -642,8 +633,7 @@ export class App {
     this.openSaveDialog();
   }
 
-  protected openManageViews(tab: 'my' | 'favourites' | 'all' = 'my'): void {
-    this.viewOptionsOpen.set(false);
+  protected openManageViews(tab: 'recent' | 'my' | 'favourites' | 'all' = 'recent'): void {
     this.manageInitialTab.set(tab);
     this.manageOpen.set(true);
     this.closeColumnsImmediate();
@@ -760,7 +750,6 @@ export class App {
 
   protected switchDemoUser(user: { id: string; name: string }): void {
     this.userMenuOpen.set(false);
-    this.viewOptionsOpen.set(false);
     if (user.id === this.currentUser().id) return;
     this.requestLeave({ type: 'switchUser', user });
   }
@@ -902,67 +891,6 @@ export class App {
 
   protected onTogglePinned(viewId: string): void {
     this.onToggleFavourite(viewId);
-  }
-
-  protected toggleViewOptions(): void {
-    this.viewOptionsOpen.update((open) => !open);
-  }
-
-  protected toolbarToggleEditable(): void {
-    const view = this.activeView();
-    this.viewOptionsOpen.set(false);
-    this.onEditabilityChanged({ id: view.id, isEditable: !view.isEditable });
-  }
-
-  protected toolbarToggleDefault(): void {
-    const view = this.activeView();
-    this.viewOptionsOpen.set(false);
-    if (this.isActiveDefault()) {
-      this.onClearDefault();
-    } else {
-      this.onSetDefault(view.id);
-    }
-  }
-
-  protected toolbarToggleFavourite(): void {
-    this.viewOptionsOpen.set(false);
-    this.onToggleFavourite(this.activeView().id);
-  }
-
-  protected toolbarStartRename(): void {
-    this.viewOptionsOpen.set(false);
-    this.renameDraft.set(this.activeView().name);
-    this.renameError.set(null);
-    this.renameDialogOpen.set(true);
-  }
-
-  protected cancelToolbarRename(): void {
-    this.renameDialogOpen.set(false);
-    this.renameDraft.set('');
-    this.renameError.set(null);
-  }
-
-  protected confirmToolbarRename(): void {
-    const trimmed = this.renameDraft().trim();
-    if (!trimmed) {
-      this.renameError.set('View name is required.');
-      return;
-    }
-    if (this.viewsService.isNameTaken(trimmed, this.activeView().id)) {
-      this.renameError.set('A view with this name already exists.');
-      return;
-    }
-    try {
-      this.onRename({ id: this.activeView().id, name: trimmed });
-      this.cancelToolbarRename();
-    } catch (error) {
-      this.renameError.set(this.errorMessage(error));
-    }
-  }
-
-  protected toolbarRequestDelete(): void {
-    this.viewOptionsOpen.set(false);
-    this.requestDelete(this.activeView());
   }
 
   protected requestDelete(view: SavedView): void {

@@ -1,20 +1,8 @@
 import { NgTemplateOutlet } from '@angular/common';
-import {
-  Component,
-  ElementRef,
-  HostListener,
-  Injector,
-  afterNextRender,
-  computed,
-  effect,
-  inject,
-  input,
-  output,
-  signal,
-} from '@angular/core';
+import { Component, ElementRef, HostListener, Injector, afterNextRender, computed, effect, inject, input, output, signal } from '@angular/core';
 import { SavedView } from '../models';
 
-export type ManageViewsTab = 'my' | 'favourites' | 'all';
+export type ManageViewsTab = 'recent' | 'my' | 'favourites' | 'all';
 
 @Component({
   selector: 'app-manage-views-drawer',
@@ -87,7 +75,12 @@ export type ManageViewsTab = 'my' | 'favourites' | 'all';
     }
 
     .favourite-button.is-favourite {
-      color: var(--prism-primary, #4f46e5);
+      color: var(--prism-status-amber-ring, #f59e0b);
+    }
+
+    .favourite-button.is-favourite svg {
+      color: var(--prism-status-amber-ring, #f59e0b);
+      fill: var(--prism-status-amber-ring, #f59e0b);
     }
 
     .favourite-button svg {
@@ -182,6 +175,18 @@ export type ManageViewsTab = 'my' | 'favourites' | 'all';
             type="button"
             class="border-b-2 px-3 py-3 text-prism-14 font-medium"
             [class]="
+              activeTab() === 'recent'
+                ? 'border-prism-primary text-prism-primary'
+                : 'border-transparent text-prism-text-secondary'
+            "
+            (click)="setTab('recent')"
+          >
+            Recent views
+          </button>
+          <button
+            type="button"
+            class="border-b-2 px-3 py-3 text-prism-14 font-medium"
+            [class]="
               activeTab() === 'all'
                 ? 'border-prism-primary text-prism-primary'
                 : 'border-transparent text-prism-text-secondary'
@@ -255,6 +260,8 @@ export type ManageViewsTab = 'my' | 'favourites' | 'all';
             <div class="px-3 py-10 text-center text-prism-14 text-prism-text-secondary">
               @if (searchQuery().trim()) {
                 No views match “{{ searchQuery().trim() }}”.
+              } @else if (activeTab() === 'recent') {
+                No recent views yet.
               } @else if (activeTab() === 'favourites') {
                 No favourite views yet.
               } @else if (activeTab() === 'my') {
@@ -264,10 +271,10 @@ export type ManageViewsTab = 'my' | 'favourites' | 'all';
               }
             </div>
           } @else {
-            @for (view of listedViews(); track view.id) {
+            @for (view of listedViews(); track view.id + ':' + (favouriteIds().has(view.id) ? '1' : '0')) {
               <ng-container
                 [ngTemplateOutlet]="viewCard"
-                [ngTemplateOutletContext]="{ $implicit: view }"
+                [ngTemplateOutletContext]="{ $implicit: view, isFavourite: favouriteIds().has(view.id) }"
               />
             }
           }
@@ -275,17 +282,19 @@ export type ManageViewsTab = 'my' | 'favourites' | 'all';
       </aside>
     }
 
-    <ng-template #viewCard let-view>
+    <ng-template #viewCard let-view let-isFavourite="isFavourite">
       <article
-        class="view-card mb-2 rounded-prism-card border border-prism-border bg-prism-surface p-3"
-        [class.is-selected]="activeViewId() === view.id"
-        [class.is-menu-open]="menuViewId() === view.id"
-        [attr.data-view-id]="view.id"
-        [attr.aria-current]="activeViewId() === view.id ? 'true' : null"
-        (click)="openView(view.id)"
-      >
+                class="view-card mb-2 rounded-prism-card border border-prism-border bg-prism-surface p-3"
+                [class.is-selected]="activeViewId() === view.id"
+                [class.is-menu-open]="menuViewId() === view.id"
+                [attr.data-view-id]="view.id"
+                [attr.aria-current]="activeViewId() === view.id ? 'true' : null"
+              >
         <div class="flex items-start gap-2">
-          <div class="min-w-0 flex-1">
+          <div
+            class="min-w-0 flex-1 cursor-pointer"
+            (click)="openView(view.id)"
+          >
             @if (renamingId() === view.id) {
               <input
                 class="w-full rounded-prism border border-prism-border-muted px-2 py-1.5 text-prism-14 outline-none focus:border-prism-primary"
@@ -329,9 +338,9 @@ export type ManageViewsTab = 'my' | 'favourites' | 'all';
                       <path d="M8 11V8a4 4 0 0 1 8 0v3"></path>
                     </svg>
                   } @else {
-                    <svg class="h-4 w-4 text-prism-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"></path>
-                      <path d="M13.5 6.5l3 3"></path>
+                    <svg class="h-4 w-4 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="5" y="11" width="14" height="10" rx="2"></rect>
+                      <path d="M8 11V7a4 4 0 0 1 7.5-2"></path>
                     </svg>
                   }
                 </span>
@@ -359,21 +368,22 @@ export type ManageViewsTab = 'my' | 'favourites' | 'all';
           @if (renamingId() !== view.id) {
             <button
               type="button"
-              class="favourite-button grid h-8 w-8 shrink-0 place-items-center rounded-prism"
-              [class.is-favourite]="isFavourite(view)"
+              class="favourite-button grid h-9 w-9 shrink-0 place-items-center rounded-prism"
+              [class.is-favourite]="isFavourite"
               [class.is-popping]="poppingFavouriteId() === view.id"
-              [attr.aria-label]="isFavourite(view) ? 'Remove from favourites' : 'Add to favourites'"
-              [attr.title]="isFavourite(view) ? 'Remove from favourites' : 'Add to favourites'"
-              (click)="toggleFavourite(view.id); $event.stopPropagation()"
+              [attr.aria-label]="isFavourite ? 'Remove from favourites' : 'Add to favourites'"
+              [attr.aria-pressed]="isFavourite"
+              [attr.title]="isFavourite ? 'Remove from favourites' : 'Add to favourites'"
+              (click)="onFavouriteClick($event, view.id)"
               (animationend)="onFavouritePopEnd(view.id)"
             >
-              @if (isFavourite(view)) {
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"></path>
+              @if (isFavourite) {
+                <svg class="h-5 w-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 3l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4L7.5 16.7l.9-5L4.8 8.2l5-.7L12 3z"></path>
                 </svg>
               } @else {
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"></path>
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4L7.5 16.7l.9-5L4.8 8.2l5-.7L12 3z"></path>
                 </svg>
               }
             </button>
@@ -432,7 +442,7 @@ export type ManageViewsTab = 'my' | 'favourites' | 'all';
                       (click)="toggleDefault(view)"
                     >
                       <svg class="h-4 w-4 shrink-0 text-prism-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M12 3l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4L7.5 16.7l.9-5L4.8 8.2l5-.7L12 3z"></path>
+                        <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"></path>
                       </svg>
                       {{ defaultViewId() === view.id ? 'Clear default' : 'Set as default' }}
                     </button>
@@ -443,12 +453,12 @@ export type ManageViewsTab = 'my' | 'favourites' | 'all';
                     >
                       @if (isFavourite(view)) {
                         <svg class="h-4 w-4 shrink-0 text-prism-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"></path>
+                          <path d="M12 3l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4L7.5 16.7l.9-5L4.8 8.2l5-.7L12 3z"></path>
                         </svg>
                         Remove favourite
                       } @else {
                         <svg class="h-4 w-4 shrink-0 text-prism-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"></path>
+                          <path d="M12 3l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4L7.5 16.7l.9-5L4.8 8.2l5-.7L12 3z"></path>
                         </svg>
                         Mark as favourite
                       }
@@ -485,7 +495,7 @@ export type ManageViewsTab = 'my' | 'favourites' | 'all';
                         (click)="toggleDefault(view)"
                       >
                         <svg class="h-4 w-4 shrink-0 text-prism-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <path d="M12 3l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4L7.5 16.7l.9-5L4.8 8.2l5-.7L12 3z"></path>
+                          <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"></path>
                         </svg>
                         Set as default
                       </button>
@@ -497,7 +507,7 @@ export type ManageViewsTab = 'my' | 'favourites' | 'all';
                       (click)="toggleDefault(view)"
                     >
                       <svg class="h-4 w-4 shrink-0 text-prism-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M12 3l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4L7.5 16.7l.9-5L4.8 8.2l5-.7L12 3z"></path>
+                        <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"></path>
                       </svg>
                       {{ isDefaultView(view) ? 'Clear default' : 'Set as default' }}
                     </button>
@@ -508,12 +518,12 @@ export type ManageViewsTab = 'my' | 'favourites' | 'all';
                     >
                       @if (isFavourite(view)) {
                         <svg class="h-4 w-4 shrink-0 text-prism-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"></path>
+                          <path d="M12 3l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4L7.5 16.7l.9-5L4.8 8.2l5-.7L12 3z"></path>
                         </svg>
                         Remove favourite
                       } @else {
                         <svg class="h-4 w-4 shrink-0 text-prism-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"></path>
+                          <path d="M12 3l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4L7.5 16.7l.9-5L4.8 8.2l5-.7L12 3z"></path>
                         </svg>
                         Mark as favourite
                       }
@@ -549,7 +559,7 @@ export type ManageViewsTab = 'my' | 'favourites' | 'all';
                       (click)="toggleDefault(view)"
                     >
                       <svg class="h-4 w-4 shrink-0 text-prism-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M12 3l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4L7.5 16.7l.9-5L4.8 8.2l5-.7L12 3z"></path>
+                        <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"></path>
                       </svg>
                       {{ isDefaultView(view) ? 'Clear default' : 'Set as default' }}
                     </button>
@@ -560,12 +570,12 @@ export type ManageViewsTab = 'my' | 'favourites' | 'all';
                     >
                       @if (isFavourite(view)) {
                         <svg class="h-4 w-4 shrink-0 text-prism-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"></path>
+                          <path d="M12 3l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4L7.5 16.7l.9-5L4.8 8.2l5-.7L12 3z"></path>
                         </svg>
                         Remove favourite
                       } @else {
                         <svg class="h-4 w-4 shrink-0 text-prism-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"></path>
+                          <path d="M12 3l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4L7.5 16.7l.9-5L4.8 8.2l5-.7L12 3z"></path>
                         </svg>
                         Mark as favourite
                       }
@@ -585,7 +595,8 @@ export class ManageViewsDrawerComponent {
   private readonly injector = inject(Injector);
 
   readonly open = input(false);
-  readonly initialTab = input<ManageViewsTab>('my');
+  readonly initialTab = input<ManageViewsTab>('recent');
+  readonly recentViews = input.required<SavedView[]>();
   readonly myViews = input.required<SavedView[]>();
   readonly allViews = input.required<SavedView[]>();
   readonly currentUserId = input.required<string>();
@@ -607,32 +618,40 @@ export class ManageViewsDrawerComponent {
   readonly clearDefault = output<void>();
   readonly editabilityChanged = output<{ id: string; isEditable: boolean }>();
 
-  protected readonly activeTab = signal<ManageViewsTab>('my');
+  protected readonly activeTab = signal<ManageViewsTab>('recent');
   protected readonly closing = signal(false);
   protected readonly searchQuery = signal('');
   protected readonly renamingId = signal<string | null>(null);
   protected readonly renameValue = signal('');
   protected readonly menuViewId = signal<string | null>(null);
   protected readonly poppingFavouriteId = signal<string | null>(null);
+  protected readonly favouriteIds = signal<ReadonlySet<string>>(new Set());
 
   constructor() {
     effect(() => {
       if (this.open()) {
         this.activeTab.set(this.initialTab());
+        const ids = this.favouriteViewIds();
+        if (ids !== null) {
+          this.favouriteIds.set(new Set(ids));
+        }
       }
     });
   }
 
   protected readonly displayedViews = computed(() => {
+    const favouriteIds = this.favouriteIds();
     const tab = this.activeTab();
     const tabViews =
-      tab === 'my'
-        ? this.myViews()
-        : tab === 'favourites'
-          ? [...this.allViews().filter((view) => this.isFavourite(view))].sort(
-              (a, b) => a.createdAt.localeCompare(b.createdAt),
-            )
-          : this.allViews();
+      tab === 'recent'
+        ? this.recentViews()
+        : tab === 'my'
+          ? this.myViews()
+          : tab === 'favourites'
+            ? [...this.allViews().filter((view) => favouriteIds.has(view.id))].sort(
+                (a, b) => a.createdAt.localeCompare(b.createdAt),
+              )
+            : this.allViews();
     const query = this.searchQuery().trim().toLowerCase();
     if (!query) return tabViews;
     return tabViews.filter(
@@ -649,9 +668,13 @@ export class ManageViewsDrawerComponent {
   }
 
   protected isFavourite(view: SavedView): boolean {
-    const ids = this.favouriteViewIds();
-    if (ids) return ids.includes(view.id);
-    return Boolean(view.isFavourite);
+    return this.favouriteIds().has(view.id);
+  }
+
+  protected onFavouriteClick(event: MouseEvent, viewId: string): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.toggleFavourite(viewId);
   }
 
   protected setTab(tab: ManageViewsTab): void {
@@ -666,7 +689,7 @@ export class ManageViewsDrawerComponent {
     window.setTimeout(() => {
       this.closed.emit();
       this.closing.set(false);
-      this.activeTab.set('my');
+      this.activeTab.set(this.initialTab());
       this.searchQuery.set('');
       this.menuViewId.set(null);
       this.poppingFavouriteId.set(null);
@@ -732,6 +755,16 @@ export class ManageViewsDrawerComponent {
   protected toggleFavourite(viewId: string): void {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const firstPositions = reduceMotion ? null : this.getCardPositions();
+
+    this.favouriteIds.update((current) => {
+      const next = new Set(current);
+      if (next.has(viewId)) {
+        next.delete(viewId);
+      } else {
+        next.add(viewId);
+      }
+      return next;
+    });
 
     this.menuViewId.set(null);
     this.poppingFavouriteId.set(viewId);
