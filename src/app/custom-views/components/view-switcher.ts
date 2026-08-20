@@ -18,7 +18,7 @@ import { SavedView } from '../models';
         </span>
         @if (isDefault()) {
           <span
-            class="shrink-0 rounded-full bg-prism-primary-muted px-1.5 py-0.5 text-prism-13 font-semibold text-prism-primary"
+            class="shrink-0 rounded-full bg-prism-primary-muted px-1.5 py-0.5 text-prism-13 font-semibold text-prism-on-primary-muted"
             title="Default view"
           >
             Default
@@ -59,7 +59,7 @@ import { SavedView } from '../models';
               <span class="truncate">{{ view.name }}</span>
               @if (defaultViewId() === view.id || (!defaultViewId() && view.isSystem)) {
                 <span
-                  class="shrink-0 rounded-full bg-prism-primary-muted px-1.5 py-0.5 text-prism-13 font-semibold text-prism-primary"
+                  class="shrink-0 rounded-full bg-prism-primary-muted px-1.5 py-0.5 text-prism-13 font-semibold text-prism-on-primary-muted"
                 >
                   Default
                 </span>

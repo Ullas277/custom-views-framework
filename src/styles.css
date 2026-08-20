@@ -33,6 +33,14 @@
   --color-fuse-navy-200: var(--fuse-navy-200);
   --color-fuse-navy-500: var(--fuse-navy-500);
   --color-fuse-navy-600: var(--fuse-navy-600);
+  --color-prism-text-hover-neutral: var(--prism-text-hover-neutral);
+  --color-prism-text-meta: var(--prism-status-meta-muted);
+  --color-prism-on-primary-muted: var(--prism-primary-timeline-idle-text);
+  --color-prism-status-slate-bg: var(--prism-status-slate-bg);
+  --color-prism-status-slate-fg: var(--prism-status-slate-fg);
+  --color-prism-chip-info-bg: var(--prism-chip-info-bg);
+  --color-prism-chip-info-fg: var(--prism-chip-info-fg);
+  --color-prism-chip-info-bg-hover: var(--prism-chip-info-bg-hover);
 
   --text-prism-13: var(--prism-font-size-13);
   --text-prism-14: var(--prism-font-size-14);
@@ -67,4 +75,10 @@ body {
   line-height: var(--prism-line-height-14);
   color: var(--prism-text-primary);
   -webkit-font-smoothing: antialiased;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--prism-text-hover-neutral);
+  opacity: 1;
 }

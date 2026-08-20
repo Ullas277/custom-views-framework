@@ -120,7 +120,7 @@
         @if (workingState()?.searchTerm) {
           <button
             type="button"
-            class="text-prism-text-secondary"
+            class="text-prism-text-hover-neutral hover:text-prism-text"
             (click)="clearSearch()"
             aria-label="Clear search"
           >×</button>
@@ -134,12 +134,11 @@
             @for (entry of activeFilterEntries(); track entry[0]) {
               <button
                 type="button"
-                class="inline-flex shrink-0 items-center gap-1.5 rounded-prism bg-prism-surface-hover px-2 py-1 text-prism-13 font-medium text-prism-text-secondary hover:bg-prism-border-light"
+                class="inline-flex shrink-0 items-center rounded-prism bg-prism-chip-info-bg px-2 py-1 text-prism-13 font-medium text-prism-chip-info-fg hover:bg-prism-chip-info-bg-hover"
                 (click)="clearFilter(entry[0])"
                 [attr.aria-label]="'Clear filter ' + entry[0]"
               >
                 {{ filterChipLabel(entry[1]) }}
-                <span class="grid h-4 w-4 place-items-center rounded-full border border-current text-prism-13 leading-none">×</span>
               </button>
             }
           </div>
@@ -246,7 +245,7 @@
 
         @if (activeViewReadOnly()) {
           <p
-            class="rounded-prism bg-slate-100 px-2.5 py-1 text-prism-13 text-prism-text-secondary"
+            class="rounded-prism bg-prism-chip-info-bg px-2.5 py-1 text-prism-13 text-prism-chip-info-fg"
             role="status"
           >
             Read-only · {{ activeView().createdBy }}
@@ -281,7 +280,7 @@
             @if (isModified()) {
               <button
                 type="button"
-                class="rounded-prism px-2.5 py-1 text-prism-13 text-prism-text-secondary hover:bg-prism-surface-hover"
+                class="rounded-prism px-2.5 py-1 text-prism-13 text-prism-text hover:bg-prism-surface-hover"
                 (click)="resetChanges()"
               >
                 Reset
@@ -299,7 +298,7 @@
             @if (isModified()) {
               <button
                 type="button"
-                class="rounded-prism px-2.5 py-1 text-prism-13 text-prism-text-secondary hover:bg-prism-surface-hover"
+                class="rounded-prism px-2.5 py-1 text-prism-13 text-prism-text hover:bg-prism-surface-hover"
                 (click)="resetChanges()"
               >
                 Reset

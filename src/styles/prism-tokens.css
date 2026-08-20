@@ -103,6 +103,11 @@
   --prism-status-slate: #5d779a;
   --prism-status-slate-bg: #dce6f0;
   --prism-status-slate-fg: #2c4a6a;
+
+  /* Informational chips — fixed palette, unchanged across themes/modes */
+  --prism-chip-info-bg: #dce6f0;
+  --prism-chip-info-fg: #2c4a6a;
+  --prism-chip-info-bg-hover: #cfd9e8;
   --prism-status-dot-muted: #b0b8c4;
 
   /* Danger */

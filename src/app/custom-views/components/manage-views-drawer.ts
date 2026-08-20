@@ -43,8 +43,20 @@ export type ManageViewsTab = 'recent' | 'my' | 'favourites' | 'all';
     }
 
     .view-card.is-selected {
-      border-color: var(--prism-primary, #4f46e5);
-      background: var(--prism-primary-muted, #eef2ff);
+      border-color: var(--prism-primary);
+      background: var(--prism-primary-muted);
+    }
+
+    .view-card-meta {
+      color: var(--prism-status-meta-muted);
+    }
+
+    .view-card.is-selected .view-card-meta {
+      color: var(--prism-primary-timeline-idle-text);
+    }
+
+    .view-card-badge {
+      color: var(--prism-primary-timeline-idle-text);
     }
 
     .view-card.is-flipping {
@@ -245,7 +257,7 @@ export type ManageViewsTab = 'recent' | 'my' | 'favourites' | 'all';
             @if (searchQuery()) {
               <button
                 type="button"
-                class="text-prism-text-secondary hover:text-prism-text"
+                class="text-prism-text-hover-neutral hover:text-prism-text"
                 (click)="searchQuery.set('')"
                 aria-label="Clear search"
               >
@@ -257,7 +269,7 @@ export type ManageViewsTab = 'recent' | 'my' | 'favourites' | 'all';
 
         <div class="flex-1 overflow-auto p-3">
           @if (listedViews().length === 0) {
-            <div class="px-3 py-10 text-center text-prism-14 text-prism-text-secondary">
+            <div class="px-3 py-10 text-center text-prism-14 text-prism-text">
               @if (searchQuery().trim()) {
                 No views match “{{ searchQuery().trim() }}”.
               } @else if (activeTab() === 'recent') {
@@ -351,13 +363,13 @@ export type ManageViewsTab = 'recent' | 'my' | 'favourites' | 'all';
                     </h3>
                     @if (defaultViewId() === view.id || (view.isSystem && !defaultViewId())) {
                       <span
-                        class="inline-flex shrink-0 items-center rounded-full bg-prism-primary-muted px-2 py-1 text-prism-13 font-semibold leading-none text-prism-primary"
+                        class="view-card-badge inline-flex shrink-0 items-center rounded-full bg-prism-primary-muted px-2 py-1 text-prism-13 font-semibold leading-none"
                       >
                         Default
                       </span>
                     }
                   </div>
-                  <p class="mt-0.5 text-prism-13 leading-5 text-prism-text-secondary">
+                  <p class="view-card-meta mt-0.5 text-prism-13 leading-5">
                     {{ view.createdBy }}
                   </p>
                 </div>
