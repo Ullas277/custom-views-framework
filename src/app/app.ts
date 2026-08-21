@@ -348,8 +348,15 @@ export class App {
   }
 
   protected openFilters(): void {
+    this.openFiltersForField(null);
+  }
+
+  protected openFiltersForField(field: string | null): void {
+    const category = field
+      ? this.filterCategories.find((item) => item.field === field)
+      : undefined;
     this.draftFilters.set(structuredClone(this.workingState()?.filters ?? {}));
-    this.selectedFilterCategoryId.set('status');
+    this.selectedFilterCategoryId.set(category?.id ?? 'status');
     this.closeColumnsImmediate();
     this.filtersClosing.set(false);
     this.filtersOpen.set(true);

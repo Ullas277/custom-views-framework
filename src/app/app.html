@@ -132,14 +132,26 @@
           <span class="shrink-0 text-prism-14 font-medium">Filters:</span>
           <div class="flex min-w-0 items-center gap-2 overflow-x-auto">
             @for (entry of activeFilterEntries(); track entry[0]) {
-              <button
-                type="button"
-                class="inline-flex shrink-0 items-center rounded-prism bg-prism-chip-info-bg px-2 py-1 text-prism-13 font-medium text-prism-chip-info-fg hover:bg-prism-chip-info-bg-hover"
-                (click)="clearFilter(entry[0])"
-                [attr.aria-label]="'Clear filter ' + entry[0]"
+              <span
+                class="inline-flex shrink-0 items-center overflow-hidden rounded-prism bg-prism-chip-info-bg text-prism-13 font-medium text-prism-chip-info-fg"
               >
-                {{ filterChipLabel(entry[1]) }}
-              </button>
+                <button
+                  type="button"
+                  class="px-2 py-1 hover:bg-prism-chip-info-bg-hover"
+                  (click)="openFiltersForField(entry[0])"
+                  [attr.aria-label]="'Edit filter ' + filterChipLabel(entry[1])"
+                >
+                  {{ filterChipLabel(entry[1]) }}
+                </button>
+                <button
+                  type="button"
+                  class="grid h-full place-items-center px-1.5 py-1 text-prism-14 leading-none text-prism-text-hover-neutral hover:bg-prism-chip-info-bg-hover hover:text-prism-chip-info-fg"
+                  (click)="clearFilter(entry[0])"
+                  [attr.aria-label]="'Clear filter ' + filterChipLabel(entry[1])"
+                >
+                  ×
+                </button>
+              </span>
             }
           </div>
         </div>
